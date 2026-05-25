@@ -13,16 +13,13 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.constant.Constable;
-
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
-
 import java.util.function.Consumer;
 
 /**
@@ -32,6 +29,7 @@ import java.util.function.Consumer;
  * @see ClassMaker#addMethod
  */
 public interface MethodMaker extends Maker {
+
     /**
      * Begin defining a standalone method, defined in the same nest as the lookup class.
      *
@@ -43,17 +41,15 @@ public interface MethodMaker extends Maker {
      * @see #finish
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
-    static MethodMaker begin(MethodHandles.Lookup lookup,
-                             Object retType, String name, Object... paramTypes)
-    {
-        return begin(lookup, null, retType, name, paramTypes);
+    static MethodMaker begin(MethodHandles.Lookup lookup, Object retType, String name, Object... paramTypes) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @hidden
      */
     static MethodMaker begin(MethodHandles.Lookup lookup, Object retType, String name) {
-        return begin(lookup, retType, name, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -65,62 +61,44 @@ public interface MethodMaker extends Maker {
      * @see #finish
      */
     static MethodMaker begin(MethodHandles.Lookup lookup, String name, MethodType type) {
-        if (type == null) {
-            type = MethodType.methodType(void.class);
-        }
-        return begin(lookup, type, type.returnType(), name, (Object[]) type.parameterArray());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
-    private static MethodMaker begin(MethodHandles.Lookup lookup, MethodType type,
-                                     Object retType, String methodName, Object... paramTypes)
-    {
+    private static MethodMaker begin(MethodHandles.Lookup lookup, MethodType type, Object retType, String methodName, Object... paramTypes) {
         final String mname = methodName == null ? "_" : methodName;
-
         Class<?> lookupClass = lookup.lookupClass();
         String className = lookupClass.getName();
         className = className.substring(0, className.lastIndexOf('.') + 1) + mname;
         ClassLoader loader = lookupClass.getClassLoader();
         TheClassMaker cm = TheClassMaker.begin(false, className, true, loader, null, lookup);
-
         BaseType.Method method = cm.defineMethod(retType, mname, paramTypes);
-
         final MethodType mtype;
         if (type != null) {
             mtype = type;
         } else {
             BaseType[] ptypes = method.paramTypes();
             var pclasses = new Class[ptypes.length];
-            for (int i=0; i<pclasses.length; i++) {
+            for (int i = 0; i < pclasses.length; i++) {
                 pclasses[i] = classFor(ptypes[i]);
             }
             mtype = MethodType.methodType(classFor(method.returnType()), pclasses);
         }
-
         var mm = new TheMethodMaker(cm, method) {
+
             private boolean mDisallowFinish;
 
             @Override
             public MethodHandle finish() {
-                if (mDisallowFinish) {
-                    throw new IllegalStateException();
-                }
-                MethodHandles.Lookup lookup = mClassMaker.finishHidden();
-                try {
-                    return lookup.findStatic(lookup.lookupClass(), mname, mtype);
-                } catch (NoSuchMethodException | IllegalAccessException e) {
-                    throw new IllegalStateException(e);
-                }
+                throw new UnsupportedOperationException("STUB: not implemented");
             }
 
             @Override
             protected void disallowFinish(boolean disallow) {
-                mDisallowFinish = disallow;
+                throw new UnsupportedOperationException("STUB: not implemented");
             }
         };
-
         mm.static_();
         cm.doAddMethod(mm);
-
         return mm;
     }
 
@@ -381,7 +359,7 @@ public interface MethodMaker extends Maker {
      * @hidden
      */
     default Variable invoke(String name) {
-        return invoke(name, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -400,7 +378,7 @@ public interface MethodMaker extends Maker {
      * @hidden
      */
     default void invokeSuperConstructor() {
-        invokeSuperConstructor(BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -419,7 +397,7 @@ public interface MethodMaker extends Maker {
      * @hidden
      */
     default void invokeThisConstructor() {
-        invokeThisConstructor(BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -440,7 +418,7 @@ public interface MethodMaker extends Maker {
      * @hidden
      */
     default Variable invoke(MethodHandle handle) {
-        return invoke(handle, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -462,7 +440,7 @@ public interface MethodMaker extends Maker {
      * @hidden
      */
     default Variable new_(Object type) {
-        return new_(type, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -553,7 +531,7 @@ public interface MethodMaker extends Maker {
      * @hidden
      */
     default Field access(VarHandle handle) {
-        return access(handle, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**

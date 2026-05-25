@@ -13,11 +13,9 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.io.IOException;
-
 import java.util.Arrays;
 
 /**
@@ -26,6 +24,7 @@ import java.util.Arrays;
  * @author Brian S. O'Neill
  */
 final class TypeAnnotationMaker extends TheAnnotationMaker {
+
     private final Target mTarget;
 
     TypeAnnotationMaker(TheClassMaker classMaker, Object annotationType, Target target) {
@@ -35,18 +34,20 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
 
     @Override
     int length() {
-        return mTarget.length() + super.length();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     void writeTo(BytesOut out) throws IOException {
-        mTarget.writeTo(out);
-        super.writeTo(out);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     static abstract sealed class Target implements Cloneable {
+
         private final int mType;
+
         private byte[] mPath;
+
         private int mPathLength;
 
         Target(int type) {
@@ -55,20 +56,14 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
         }
 
         Target copy() {
-            try {
-                var copy = (Target) clone();
-                copy.mPath = mPath.clone();
-                return copy;
-            } catch (CloneNotSupportedException e) {
-                throw new AssertionError();
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * Add path kind 0: Annotation is deeper in an array type.
          */
         final Target addArrayType() {
-            return add(0, 0);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -79,7 +74,6 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
             return add(1, 0);
         }
         */
-
         /**
          * Add path kind 2: Annotation is on the bound of a wildcard type argument of a
          * parameterized type.
@@ -89,7 +83,6 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
             return add(2, 0);
         }
         */
-
         /**
          * Add path kind 3: Annotation is on a type argument of a parameterized type.
          *
@@ -100,7 +93,6 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
             return add(3, index);
         }
         */
-
         private Target add(int kind, int index) {
             if (mPathLength >= 510) {
                 throw new IllegalStateException();
@@ -114,14 +106,11 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
         }
 
         final int length() {
-            return 1 + doLength() + 1 + mPathLength;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final void writeTo(BytesOut out) throws IOException {
-            out.writeByte(mType);
-            doWriteTo(out);
-            out.writeByte(mPathLength / 2);
-            out.write(mPath, 0, mPathLength);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         abstract int doLength();
@@ -133,17 +122,19 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
      * Corresponds to target_type 0x13, 0x14, and 0x15: empty_target.
      */
     static final class Target0 extends Target {
+
         Target0(int type) {
             super(type);
         }
 
         @Override
         int doLength() {
-            return 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void doWriteTo(BytesOut out) throws IOException {
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -152,6 +143,7 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
      * Corresponds to target_type 0x16: formal_parameter_target.
      */
     static final class Target1 extends Target {
+
         private final int mIndex;
 
         Target1(int type, int index) {
@@ -161,12 +153,12 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
 
         @Override
         int doLength() {
-            return 1;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void doWriteTo(BytesOut out) throws IOException {
-            out.writeByte(mIndex);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -178,6 +170,7 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
      * Corresponds to target_type 0x43, 0x44, 0x45, and 0x46: offset_target.
      */
     static final class Target2 extends Target {
+
         private final int mIndex;
 
         Target2(int type, int index) {
@@ -187,15 +180,14 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
 
         @Override
         int doLength() {
-            return 2;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void doWriteTo(BytesOut out) throws IOException {
-            out.writeShort(mIndex);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
-
     /**
      * Corresponds to target_type 0x47, 0x48, 0x49, 0x4a, and 0x4b: type_argument_target.
      */
@@ -221,7 +213,6 @@ final class TypeAnnotationMaker extends TheAnnotationMaker {
         }
     }
     */
-
     /**
      * Corresponds to target_type 0x40 and 0x41: localvar_target
      */

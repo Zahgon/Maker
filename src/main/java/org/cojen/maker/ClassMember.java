@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.io.IOException;
@@ -24,8 +23,11 @@ import java.io.IOException;
  * @author Brian S O'Neill
  */
 abstract class ClassMember extends Attributed implements Maker {
+
     final TheClassMaker mClassMaker;
+
     final ConstantPool.C_UTF8 mName;
+
     final ConstantPool.C_UTF8 mDescriptor;
 
     int mModifiers;
@@ -43,22 +45,19 @@ abstract class ClassMember extends Attributed implements Maker {
 
     @Override
     public ClassMaker classMaker() {
-        return mClassMaker;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public AnnotationMaker addAnnotation(Object annotationType, boolean visible) {
-        return addAnnotationMaker(new TheAnnotationMaker(mClassMaker, annotationType), visible);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public String name() {
-        return mName.mValue;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     final void writeTo(BytesOut out) throws IOException {
-        out.writeShort(mModifiers);
-        out.writeShort(mName.mIndex);
-        out.writeShort(mDescriptor.mIndex);
-        writeAttributesTo(out);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 }

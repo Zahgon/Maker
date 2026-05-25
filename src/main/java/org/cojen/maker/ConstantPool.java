@@ -13,93 +13,67 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.io.IOException;
-
 import java.lang.invoke.MethodHandleInfo;
 import java.lang.invoke.MethodType;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
-
 import static java.lang.invoke.MethodHandleInfo.*;
-
 import static java.util.Objects.*;
 
 /**
- * 
- *
  * @author Brian S O'Neill
  */
 class ConstantPool {
+
     private final Map<Constant, Constant> mConstants;
+
     private int mSize;
 
     ConstantPool() {
         mConstants = new LinkedHashMap<>(64);
-        mSize = 1; // constant 0 is reserved
+        // constant 0 is reserved
+        mSize = 1;
     }
 
     void writeTo(BytesOut out) throws IOException {
-        int size = mSize;
-        if (size > 65535) {
-            throw new IllegalStateException
-                ("Constant pool entry count cannot exceed 65535: " + size);
-        }
-        out.writeShort(size);
-        for (Constant c : mConstants.keySet()) {
-            c.writeTo(out);
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_UTF8 addUTF8(String value) {
-        requireNonNull(value);
-        return addConstant(new C_UTF8(value));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Integer addInteger(int value) {
-        return addConstant(new C_Integer(value));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Float addFloat(float value) {
-        return addConstant(new C_Float(value));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Long addLong(long value) {
-        var constant = new C_Long(value);
-        C_Long actual = addConstant(constant);
-        if (constant == actual) {
-            mSize++; // takes up two slots
-        }
-        return actual;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Double addDouble(double value) {
-        var constant = new C_Double(value);
-        C_Double actual = addConstant(constant);
-        if (constant == actual) {
-            mSize++; // takes up two slots
-        }
-        return actual;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @param type can be a class, an interface, or an array
      */
     C_Class addClass(BaseType type) {
-        if (!type.isObject()) {
-            throw new IllegalArgumentException(type.name());
-        }
-        return doAddClass(type);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Add a class by name, but without a type.
      */
     C_Class addClass(String name) {
-        return addConstant(new C_Class(addUTF8(name.replace('.', '/')), null));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private C_Class doAddClass(BaseType type) {
@@ -108,7 +82,7 @@ class ConstantPool {
     }
 
     C_String addString(String value) {
-        return addString(8, value);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private C_String addString(int tag, String value) {
@@ -116,143 +90,77 @@ class ConstantPool {
     }
 
     C_Field addField(BaseType.Field field) {
-        return addField(field.enclosingType(), field);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @param enclosingType must be the field's enclosingType or be a super class
      */
     C_Field addField(BaseType enclosingType, BaseType.Field field) {
-        C_Class clazz = addClass(enclosingType);
-        C_NameAndType nameAndType = addNameAndType(field.name(), field.type().descriptor());
-        return addConstant(new C_Field(clazz, nameAndType, field));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Method addMethod(BaseType.Method method) {
-        return addMethod(method.enclosingType(), method);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @param enclosingType must be the method's enclosingType or be a super class or interface
      */
     C_Method addMethod(BaseType enclosingType, BaseType.Method method) {
-        int tag = enclosingType.isInterface() ? 11 : 10;
-        C_Class clazz = addClass(enclosingType);
-        C_NameAndType nameAndType = addNameAndType(method.name(), method.descriptor());
-        return addConstant(new C_Method(tag, clazz, nameAndType, method));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_String addMethodType(MethodType type) {
-        return addMethodType(type.toMethodDescriptorString());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_MethodHandle addMethodHandle(MethodHandleInfo info) {
-        final int kind = info.getReferenceKind();
-        final BaseType decl = BaseType.from(info.getDeclaringClass());
-        final MethodType mtype = info.getMethodType();
-        final String name = info.getName();
-
-        final C_MemberRef ref;
-
-        switch (kind) {
-        default:
-            throw new AssertionError();
-
-        case REF_getField: case REF_getStatic:
-            ref = addField(decl.inventField
-                           (kind == REF_getStatic ? BaseType.FLAG_STATIC : 0,
-                            BaseType.from(mtype.returnType()), name));
-            break;
-
-        case REF_putField: case REF_putStatic:
-            ref = addField(decl.inventField
-                           (kind == REF_putStatic ? BaseType.FLAG_STATIC : 0,
-                            BaseType.from(mtype.lastParameterType()), name));
-            break;
-
-        case REF_invokeVirtual: case REF_newInvokeSpecial:
-        case REF_invokeStatic: case REF_invokeSpecial: case REF_invokeInterface:
-            BaseType ret = BaseType.from(mtype.returnType());
-            BaseType[] params = new BaseType[mtype.parameterCount()];
-            for (int i=0; i<params.length; i++) {
-                params[i] = BaseType.from(mtype.parameterType(i));
-            }
-            int flags = kind == REF_invokeStatic ? BaseType.FLAG_STATIC : 0;
-            ref = addMethod(decl.inventMethod(flags, ret, name, params));
-            break;
-        }
-
-        return addMethodHandle(kind, ref);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_MethodHandle addMethodHandle(int kind, C_MemberRef ref) {
-        return addConstant(new C_MethodHandle((byte) kind, ref));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Dynamic addInvokeDynamic(int bootstrapIndex, String name, String descriptor) {
-        C_NameAndType nameAndType = addNameAndType(name, descriptor);
-        return addConstant(new C_Dynamic(18, bootstrapIndex, nameAndType));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Dynamic addDynamicConstant(int bootstrapIndex, String name, BaseType type) {
-        return addDynamicConstant(bootstrapIndex, addNameAndType(name, type.descriptor()));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Dynamic addDynamicConstant(int bootstrapIndex, C_UTF8 name, BaseType type) {
-        return addDynamicConstant(bootstrapIndex, addNameAndType(name, addUTF8(type.descriptor())));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_Dynamic addDynamicConstant(int bootstrapIndex, C_NameAndType nameAndType) {
-        return addConstant(new C_Dynamic(17, bootstrapIndex, nameAndType));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     Constant tryAddLoadableConstant(Object value) {
-        if (value instanceof String str) {
-            return addString(str);
-        } else if (value instanceof Class clazz) {
-            if (!clazz.isHidden() && !clazz.isPrimitive()) {
-                return doAddClass(BaseType.from(clazz));
-            }
-        } else if (value instanceof BaseType type) {
-            if (!type.isHidden() && type.isObject()) {
-                return doAddClass(type);
-            }
-        } else if (value instanceof Number) {
-            if (value instanceof Integer num) {
-                return addInteger(num);
-            } else if (value instanceof Long num) {
-                return addLong(num);
-            } else if (value instanceof Float num) {
-                return addFloat(num);
-            } else if (value instanceof Double num) {
-                return addDouble(num);
-            }
-        } else if (value instanceof MethodType mt) {
-            return addMethodType(mt);
-        } else if (value instanceof MethodHandleInfo info) {
-            return addMethodHandle(info);
-        }
-        return null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_String addMethodType(String typeDesc) {
-        return addString(16, typeDesc);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_String addModule(String name) {
-        return addString(19, name);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_String addPackage(String name) {
-        return addString(20, name.replace('.', '/'));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_NameAndType addNameAndType(String name, String typeDesc) {
-        return addNameAndType(addUTF8(name), addUTF8(typeDesc));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     C_NameAndType addNameAndType(C_UTF8 name, C_UTF8 typeDesc) {
-        return addConstant(new C_NameAndType(name, typeDesc));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @SuppressWarnings("unchecked")
@@ -268,7 +176,9 @@ class ConstantPool {
     }
 
     static abstract class Constant {
+
         final int mTag;
+
         int mIndex;
 
         Constant(int tag) {
@@ -276,11 +186,12 @@ class ConstantPool {
         }
 
         void writeTo(BytesOut out) throws IOException {
-            out.writeByte(mTag);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_UTF8 extends Constant {
+
         final String mValue;
 
         C_UTF8(String value) {
@@ -290,23 +201,22 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return mValue.hashCode();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_UTF8 other
-                && mValue.equals(other.mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeUTF(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_Integer extends Constant {
+
         final int mValue;
 
         C_Integer(int value) {
@@ -316,23 +226,22 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return Integer.hashCode(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_Integer other
-                && mValue == other.mValue;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeInt(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_Float extends Constant {
+
         final float mValue;
 
         C_Float(float value) {
@@ -342,23 +251,22 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return Float.hashCode(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_Float other
-                && Float.floatToRawIntBits(mValue) == Float.floatToRawIntBits(other.mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeFloat(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_Long extends Constant {
+
         final long mValue;
 
         C_Long(long value) {
@@ -368,23 +276,22 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return Long.hashCode(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_Long other
-                && mValue == other.mValue;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeLong(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_Double extends Constant {
+
         final double mValue;
 
         C_Double(double value) {
@@ -394,23 +301,22 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return Double.hashCode(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_Double other
-                && Double.doubleToRawLongBits(mValue) == Double.doubleToRawLongBits(other.mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeDouble(mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static class C_String extends Constant {
+
         C_UTF8 mValue;
 
         C_String(int tag, C_UTF8 value) {
@@ -420,23 +326,22 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return mValue.hashCode() * 31 + mTag;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_String other
-                && mTag == other.mTag && mValue.equals(other.mValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeShort(mValue.mIndex);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_Class extends C_String {
+
         final BaseType mType;
 
         C_Class(C_UTF8 name, BaseType type) {
@@ -446,7 +351,9 @@ class ConstantPool {
     }
 
     static final class C_NameAndType extends Constant {
+
         final C_UTF8 mName;
+
         final C_UTF8 mTypeDesc;
 
         C_NameAndType(C_UTF8 name, C_UTF8 typeDesc) {
@@ -457,25 +364,24 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return mName.hashCode() * 31 + mTypeDesc.hashCode();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_NameAndType other
-                && mName.equals(other.mName) && mTypeDesc.equals(other.mTypeDesc);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeShort(mName.mIndex);
-            out.writeShort(mTypeDesc.mIndex);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static abstract class C_MemberRef extends Constant {
+
         final C_Class mClass;
+
         final C_NameAndType mNameAndType;
 
         C_MemberRef(int tag, C_Class clazz, C_NameAndType nameAndType) {
@@ -486,25 +392,22 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return (mClass.hashCode() + mNameAndType.hashCode()) * 31 + mTag;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_MemberRef other
-                && mTag == other.mTag && mClass.equals(other.mClass)
-                && mNameAndType.equals(other.mNameAndType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeShort(mClass.mIndex);
-            out.writeShort(mNameAndType.mIndex);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_Field extends C_MemberRef {
+
         final BaseType.Field mField;
 
         C_Field(C_Class clazz, C_NameAndType nameAndType, BaseType.Field field) {
@@ -514,6 +417,7 @@ class ConstantPool {
     }
 
     static final class C_Method extends C_MemberRef {
+
         final BaseType.Method mMethod;
 
         C_Method(int tag, C_Class clazz, C_NameAndType nameAndType, BaseType.Method method) {
@@ -523,7 +427,9 @@ class ConstantPool {
     }
 
     static final class C_MethodHandle extends Constant {
+
         final byte mKind;
+
         final Constant mRef;
 
         C_MethodHandle(byte kind, Constant ref) {
@@ -534,25 +440,24 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return mKind * 31 + mRef.hashCode();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_MethodHandle other
-                && mKind == other.mKind && mRef.equals(other.mRef);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeByte(mKind);
-            out.writeShort(mRef.mIndex);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class C_Dynamic extends Constant {
+
         final int mBootstrapIndex;
+
         final C_NameAndType mNameAndType;
 
         C_Dynamic(int tag, int bootstrapIndex, C_NameAndType nameAndType) {
@@ -563,21 +468,17 @@ class ConstantPool {
 
         @Override
         public int hashCode() {
-            return (mNameAndType.hashCode() * 31 + mTag) * 31 + mBootstrapIndex;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof C_Dynamic other
-                && mTag == other.mTag && mBootstrapIndex == other.mBootstrapIndex
-                && mNameAndType.equals(other.mNameAndType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void writeTo(BytesOut out) throws IOException {
-            super.writeTo(out);
-            out.writeShort(mBootstrapIndex);
-            out.writeShort(mNameAndType.mIndex);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 }

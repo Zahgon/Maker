@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.invoke.MethodHandle;
@@ -27,13 +26,14 @@ import java.lang.invoke.VarHandle;
  * @see MethodMaker#field
  */
 public interface Field extends Variable {
+
     /**
      * Fields cannot be renamed, and so this method always throws an {@link
      * IllegalStateException}.
      */
     @Override
     default Field name(String name) {
-        throw new IllegalStateException("Already named");
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -42,7 +42,7 @@ public interface Field extends Variable {
      */
     @Override
     default Field signature(Object... components) {
-        throw new IllegalStateException("Cannot define a signature");
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**

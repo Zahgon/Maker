@@ -13,18 +13,14 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
-
 import java.lang.ref.SoftReference;
 import java.lang.ref.WeakReference;
-
 import java.lang.reflect.Executable;
 import java.lang.reflect.Modifier;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -35,59 +31,22 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
-
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 
- *
  * @author Brian S O'Neill
  */
 abstract class BaseType implements Type, Typed {
+
     // Note: These codes match those used by the stack map table attribute.
-    static final int
-        SM_TOP = 0,
-        SM_INT = 1,
-        SM_FLOAT = 2,
-        SM_DOUBLE = 3,
-        SM_LONG = 4,
-        SM_NULL = 5,
-        SM_UNINIT_THIS = 6,
-        SM_OBJECT = 7,
-        SM_UNINIT = 8;
+    static final int SM_TOP = 0, SM_INT = 1, SM_FLOAT = 2, SM_DOUBLE = 3, SM_LONG = 4, SM_NULL = 5, SM_UNINIT_THIS = 6, SM_OBJECT = 7, SM_UNINIT = 8;
 
     // Note: These codes are ordered such that "cheaper" types are ordered first.
-    static final int
-        T_VOID = 1,
-        T_BOOLEAN = 2,
-        T_BYTE = 3,
-        T_CHAR = 4,
-        T_SHORT = 5,
-        T_INT = 6,
-        T_FLOAT = 7,
-        T_LONG = 8,
-        T_DOUBLE = 9,
-        T_OBJECT = 10;
+    static final int T_VOID = 1, T_BOOLEAN = 2, T_BYTE = 3, T_CHAR = 4, T_SHORT = 5, T_INT = 6, T_FLOAT = 7, T_LONG = 8, T_DOUBLE = 9, T_OBJECT = 10;
 
-    static final BaseType
-        BOOLEAN = new Primitive(SM_INT, T_BOOLEAN),
-        BYTE = new Primitive(SM_INT, T_BYTE),
-        SHORT = new Primitive(SM_INT, T_SHORT),
-        CHAR = new Primitive(SM_INT, T_CHAR),
-        INT = new Primitive(SM_INT, T_INT),
-        FLOAT = new Primitive(SM_FLOAT, T_FLOAT),
-        LONG = new Primitive(SM_LONG, T_LONG),
-        DOUBLE = new Primitive(SM_DOUBLE, T_DOUBLE),
-        VOID = new Primitive(SM_TOP, T_VOID);
+    static final BaseType BOOLEAN = new Primitive(SM_INT, T_BOOLEAN), BYTE = new Primitive(SM_INT, T_BYTE), SHORT = new Primitive(SM_INT, T_SHORT), CHAR = new Primitive(SM_INT, T_CHAR), INT = new Primitive(SM_INT, T_INT), FLOAT = new Primitive(SM_FLOAT, T_FLOAT), LONG = new Primitive(SM_LONG, T_LONG), DOUBLE = new Primitive(SM_DOUBLE, T_DOUBLE), VOID = new Primitive(SM_TOP, T_VOID);
 
-    static final int
-        FLAG_PUBLIC = Modifier.PUBLIC,
-        FLAG_PRIVATE = Modifier.PRIVATE,
-        FLAG_PROTECTED = Modifier.PROTECTED,
-        FLAG_STATIC = Modifier.STATIC,
-        FLAG_FINAL = Modifier.FINAL,
-        FLAG_BRIDGE = 0x40,
-        FLAG_VARARGS = 0x80;
+    static final int FLAG_PUBLIC = Modifier.PUBLIC, FLAG_PRIVATE = Modifier.PRIVATE, FLAG_PROTECTED = Modifier.PROTECTED, FLAG_STATIC = Modifier.STATIC, FLAG_FINAL = Modifier.FINAL, FLAG_BRIDGE = 0x40, FLAG_VARARGS = 0x80;
 
     static final Object[] NO_ARGS = new Object[0];
 
@@ -95,62 +54,60 @@ abstract class BaseType implements Type, Typed {
      * Called when making a new class.
      */
     static BaseType begin(ClassLoader loader, TheClassMaker maker, String name) {
-        return new NewClazz(loader, maker, name);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     static BaseType from(ClassLoader loader, Object type) {
-        if (type instanceof Class clazz) {
-            return from(clazz);
-        } else if (type instanceof Typed typed) {
-            return typed.type();
-        } else if (type instanceof String str) {
-            return from(loader, str);
-        } else if (type == null) {
-            throw new NullPointerException();
-        } else {
-            String desc = ConstableSupport.toTypeDescriptor(type);
-            if (desc == null) {
-                throw new IllegalArgumentException("Unknown type: " + type);
-            }
-            return from(loader, desc);
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @param type class name, primitive type, or type descriptor
      */
     static BaseType from(ClassLoader loader, String type) {
-        ConcurrentHashMap<Object, BaseType> cache = cache(loader);
-        BaseType t = cache.get(type);
-        return t != null ? t : cachePut(cache, type, find(loader, type));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static BaseType find(ClassLoader loader, String type) {
         type = type.trim();
-
-        switch (type) {
-        case "boolean": case "Z": return BOOLEAN;
-        case "byte":    case "B": return BYTE;
-        case "short":   case "S": return SHORT;
-        case "char":    case "C": return CHAR;
-        case "int":     case "I": return INT;
-        case "float":   case "F": return FLOAT;
-        case "double":  case "D": return DOUBLE;
-        case "long":    case "J": return LONG;
-        case "void":    case "V": return VOID;
-        case "": throw new IllegalArgumentException();
+        switch(type) {
+            case "boolean":
+            case "Z":
+                return BOOLEAN;
+            case "byte":
+            case "B":
+                return BYTE;
+            case "short":
+            case "S":
+                return SHORT;
+            case "char":
+            case "C":
+                return CHAR;
+            case "int":
+            case "I":
+                return INT;
+            case "float":
+            case "F":
+                return FLOAT;
+            case "double":
+            case "D":
+                return DOUBLE;
+            case "long":
+            case "J":
+                return LONG;
+            case "void":
+            case "V":
+                return VOID;
+            case "":
+                throw new IllegalArgumentException();
         }
-
         if (type.endsWith("[]")) {
             return new Array(from(loader, type.substring(0, type.length() - 2)));
         }
-
         char first = type.charAt(0);
-
         if (first == '[') {
             return new Array(from(loader, type.substring(1)));
         }
-
         isDescriptor: if (first == 'L') {
             String desc;
             if (type.charAt(type.length() - 1) == ';') {
@@ -162,13 +119,10 @@ abstract class BaseType implements Type, Typed {
             }
             return new Clazz(loader, null, desc, null);
         }
-
         if (type.charAt(type.length() - 1) == ';') {
             type = type.substring(0, type.length() - 1);
         }
-
         String name = type.replace('/', '.');
-
         if (name.startsWith("java.lang.")) {
             try {
                 return new JavaLang(Class.forName(name, true, loader));
@@ -176,14 +130,11 @@ abstract class BaseType implements Type, Typed {
                 // Ignore.
             }
         }
-
         return new Clazz(loader, name, null, null);
     }
 
     static BaseType from(Class type) {
-        ConcurrentHashMap<Object, BaseType> cache = cache(type.getClassLoader());
-        BaseType t = cache.get(type);
-        return t != null ? t : cachePut(cache, type, find(type));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static BaseType find(Class type) {
@@ -208,45 +159,34 @@ abstract class BaseType implements Type, Typed {
                 return VOID;
             }
         }
-
         if (type.isArray()) {
             Array arr = new Array(from(type.getComponentType()));
             arr.mClass = type;
             return arr;
         }
-
         if (type.getPackageName().equals("java.lang")) {
             // Special type for detecting unbox types.
             return new JavaLang(type);
         }
-
         return new Clazz(type);
     }
 
     static String makeDescriptor(BaseType returnType, List<BaseType> paramTypes) {
-        var b = new StringBuilder().append('(');
-        for (var type : paramTypes) {
-            b.append(type.descriptor());
-        }
-        return b.append(')').append(returnType.descriptor()).toString();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     static String makeDescriptor(BaseType returnType, BaseType[] paramTypes) {
-        var b = new StringBuilder().append('(');
-        for (var type : paramTypes) {
-            b.append(type.descriptor());
-        }
-        return b.append(')').append(returnType.descriptor()).toString();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public final BaseType type() {
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public final boolean isObject() {
-        return !isPrimitive();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
@@ -254,16 +194,12 @@ abstract class BaseType implements Type, Typed {
 
     @Override
     public final int dimensions() {
-        int dims = 0;
-        for (BaseType type = elementType(); type != null; type = type.elementType()) {
-            dims++;
-        }
-        return dims;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public BaseType asArray() {
-        return new Array(this);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -284,11 +220,7 @@ abstract class BaseType implements Type, Typed {
     abstract int typeCode();
 
     int slotWidth() {
-        return switch (typeCode()) {
-            default -> 1;
-            case T_DOUBLE, T_LONG -> 2;
-            case T_VOID -> 0;
-        };
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
@@ -301,27 +233,27 @@ abstract class BaseType implements Type, Typed {
      * @return T_* or T_OBJECT
      */
     final int unboxTypeCode() {
-        BaseType t = unbox();
-        return t == null ? T_OBJECT : t.typeCode();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Type annotatable() {
-        return new AnnotatableType(this);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public AnnotationMaker addAnnotation(Object annotationType, boolean visible) {
-        throw new IllegalStateException();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void freeze() {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public BaseType unannotated() {
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static Object baseType(Object obj) {
@@ -332,18 +264,19 @@ abstract class BaseType implements Type, Typed {
      * Returns true if this type might have annotations added to it.
      */
     boolean isAnnotatable() {
-        return false;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     void applyAnnotations(TheClassMaker classMaker, TypeAnnotationMaker.Target target) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     void applyAnnotations(ClassMember member, TypeAnnotationMaker.Target target) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
-    void applyAnnotations(Attributed dest, TheClassMaker classMaker,
-                          TypeAnnotationMaker.Target target)
-    {
+    void applyAnnotations(Attributed dest, TheClassMaker classMaker, TypeAnnotationMaker.Target target) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -368,113 +301,39 @@ abstract class BaseType implements Type, Typed {
      * @return conversion code, which is max value if disallowed
      */
     final int canConvertTo(BaseType to) {
-        if (this.equals(to)) {
-            return 0;
-        }
-
-        if (this.isPrimitive()) {
-            if (to.isPrimitive()) {
-                switch (this.typeCode()) {
-                case T_BYTE:
-                    switch (to.typeCode()) {
-                    case T_SHORT:  return 1;
-                    case T_INT:    return 2;
-                    case T_LONG:   return 3; // I2L
-                    case T_FLOAT:  return 4; // I2F
-                    case T_DOUBLE: return 5; // I2D
-                    }
-                    return Integer.MAX_VALUE;
-                case T_CHAR: case T_SHORT:
-                    switch (to.typeCode()) {
-                    case T_INT:    return 2;
-                    case T_LONG:   return 3; // I2L
-                    case T_FLOAT:  return 4; // I2F
-                    case T_DOUBLE: return 5; // I2D
-                    }
-                    return Integer.MAX_VALUE;
-                case T_INT:
-                    switch (to.typeCode()) {
-                    case T_LONG:   return 3; // I2L
-                    case T_DOUBLE: return 5; // I2D
-                    }
-                    return Integer.MAX_VALUE;
-                case T_FLOAT:
-                    return to != DOUBLE ? Integer.MAX_VALUE : 6; // F2D
-                }
-
-                return Integer.MAX_VALUE;
-            }
-
-            BaseType toUnboxed = to.unbox();
-            if (toUnboxed != null) {
-                int code = this.canConvertTo(toUnboxed);
-                if (code != Integer.MAX_VALUE) {
-                    // +7: Simple boxing, 8..13: Convert then box.
-                    code += 7;
-                }
-                return code;
-            }
-
-            if (to.isAssignableFrom(from(Number.class))) {
-                return 7; // Simple boxing.
-            }
-
-            return Integer.MAX_VALUE;
-        }
-
-        // This point is reached when converting from an object.
-
-        if (to.isObject() && to.isAssignableFrom(this)) {
-            return 0;
-        }
-
-        BaseType thisUnboxed, toUnboxed;
-        if ((thisUnboxed = this.unbox()) == null || (toUnboxed = to.unbox()) == null) {
-            return Integer.MAX_VALUE;
-        }
-
-        // This point is reached when converting boxed primitives.
-
-        // Expect 0..6 or max
-        int code = thisUnboxed.canConvertTo(toUnboxed);
-
-        if (code != Integer.MAX_VALUE) {
-            code += to.isObject() ? 14 : 21;
-        }
-
-        return code;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     ClassMaker makerType() {
-        return null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * If true is returned, then clazz isn't null.
      */
     boolean isHidden() {
-        return false;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Returns the nearest parent type which isn't hidden.
      */
     BaseType nonHiddenBase() {
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Returns null if not applicable or unknown.
      */
     BaseType superType() {
-        return null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Returns the set of all interfaces, or null if not applicable or unknown.
      */
     Set<BaseType> interfaces() {
-        return null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -482,6 +341,7 @@ abstract class BaseType implements Type, Typed {
      * useful for types returned from the begin method.
      */
     void resetInherited() {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -489,45 +349,39 @@ abstract class BaseType implements Type, Typed {
      * begin method.
      */
     void toInterface() {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Returns all fields declared in this type, never null.
      */
     Map<String, Field> fields() {
-        return Collections.emptyMap();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Tries to find a field in this type or in a super type.
      */
     final Field findField(String name) {
-        BaseType type = this;
-        do {
-            Field field = type.fields().get(name);
-            if (field != null) {
-                return field;
-            }
-        } while ((type = type.superType()) != null);
-        return null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @throws IllegalStateException if type cannot have fields or if a conflict exists
      */
     Field defineField(int flags, BaseType type, String name) {
-        throw new IllegalStateException();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     Field inventField(int flags, BaseType type, String name) {
-        throw new IllegalStateException();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Returns all methods and constructors declared in this type, never null.
      */
     Map<MethodKey, Method> methods() {
-        return Collections.emptyMap();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -541,10 +395,8 @@ abstract class BaseType implements Type, Typed {
      * @param specificParamTypes optional
      * @return all matching results
      */
-    Set<Method> findMethods(String methodName, BaseType[] params, int inherit, int staticAllowed,
-                            BaseType specificReturnType, BaseType[] specificParamTypes)
-    {
-        return Collections.emptySet();
+    Set<Method> findMethods(String methodName, BaseType[] params, int inherit, int staticAllowed, BaseType specificReturnType, BaseType[] specificParamTypes) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -552,74 +404,13 @@ abstract class BaseType implements Type, Typed {
      *
      * @throws IllegalStateException if not exactly one matching method is found
      */
-    final Method findMethod(String methodName, BaseType[] params, int inherit, int staticAllowed,
-                            BaseType specificReturnType, BaseType[] specificParamTypes)
-    {
-        Set<Method> candidates = findMethods
-            (methodName, params, inherit, staticAllowed, specificReturnType, specificParamTypes);
-
-        if (candidates.size() == 1) {
-            Method method = candidates.iterator().next();
-
-            // Check if a signature polymorphic method should be invented.
-            if (!method.isStatic() && method.isVarargs()) {
-                BaseType[] paramTypes;
-                if (possiblySignaturePolymorphic(methodName)
-                    && (paramTypes = verifyTypes(params, specificParamTypes)) != null)
-                {
-                    BaseType returnType = specificReturnType != null
-                        ? specificReturnType : method.returnType();
-                    method = inventMethod(0, returnType, methodName, paramTypes);
-                }
-            }
-
-            return method;
-        }
-
-        if (candidates.isEmpty()) {
-            // Check if a signature polymorphic method should be invented.
-            if (specificReturnType != null && possiblySignaturePolymorphic(methodName)) {
-                candidates = findMethods(methodName, params, -1, -1, null, null);
-                if (candidates.size() == 1) {
-                    Method method = candidates.iterator().next();
-                    BaseType[] paramTypes;
-                    if (method != null && method.isVarargs()
-                        && (paramTypes = verifyTypes(params, specificParamTypes)) != null)
-                    {
-                        return inventMethod(0, specificReturnType, methodName, paramTypes);
-                    }
-                }
-            }
-
-            String message = "No matching methods found for: " + name() + '.' + methodName;
-
-            if (!classExists()) {
-                message = message + " (class not found)";
-            }
-
-            throw new IllegalStateException(message);
-        }
-
-        var b = new StringBuilder()
-            .append("No best matching method found for: ")
-            .append(name()).append('.').append(methodName)
-            .append(". Remaining candidates: ");
-        int amt = 0;
-        for (BaseType.Method m : candidates) {
-            if (amt > 0) {
-                b.append(", ");
-            }
-            b.append(m);
-            amt++;
-        }
-
-        throw new IllegalStateException(b.toString());
+    final Method findMethod(String methodName, BaseType[] params, int inherit, int staticAllowed, BaseType specificReturnType, BaseType[] specificParamTypes) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private boolean possiblySignaturePolymorphic(String methodName) {
         Class clazz = classType();
-        return (clazz == MethodHandle.class && !methodName.equals("invokeWithArguments"))
-            || clazz == VarHandle.class;
+        return (clazz == MethodHandle.class && !methodName.equals("invokeWithArguments")) || clazz == VarHandle.class;
     }
 
     /**
@@ -628,7 +419,7 @@ abstract class BaseType implements Type, Typed {
      */
     private static BaseType[] verifyTypes(BaseType[] params, BaseType[] specificParamTypes) {
         if (specificParamTypes != null && params.length == specificParamTypes.length) {
-            for (int i=0; i<specificParamTypes.length; i++) {
+            for (int i = 0; i < specificParamTypes.length; i++) {
                 if (!specificParamTypes[i].isAssignableFrom(params[i])) {
                     return null;
                 }
@@ -642,11 +433,11 @@ abstract class BaseType implements Type, Typed {
      * @throws IllegalStateException if type cannot have methods or if a conflict exists
      */
     Method defineMethod(int flags, BaseType returnType, String name, BaseType... paramTypes) {
-        throw new IllegalStateException();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     Method inventMethod(int flags, BaseType returnType, String name, BaseType... paramTypes) {
-        throw new IllegalStateException();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -654,64 +445,12 @@ abstract class BaseType implements Type, Typed {
      * the map, and some map entries might be removed. Each list is the hierarchy for the type.
      */
     static BaseType commonCatchType(Map<BaseType, List<BaseType>> catchMap) {
-        // For each catch type, fill up a list with the corresponding class hierarchy.
-
-        int minPos = Integer.MIN_VALUE;
-        for (var entry : catchMap.entrySet()) {
-            var list = new ArrayList<BaseType>();
-            var catchType = entry.getKey();
-            do {
-                list.add(catchType);
-            } while ((catchType = catchType.superType()) != null);
-            entry.setValue(list);
-            minPos = Math.max(minPos, -list.size());
-        }
-
-        // Compare the type at the same level of each hierarchy. If all types are the same at a
-        // given level, then that's a common type. Keep going to a lower level to find a more
-        // specific common type.
-
-        BaseType commonType = null;
-
-        for (int pos = -1; pos >= minPos; pos--) {
-            Iterator<Map.Entry<BaseType, List<BaseType>>> it = catchMap.entrySet().iterator();
-
-            List<BaseType> list = it.next().getValue();
-            BaseType levelType = list.get(list.size() + pos);
-
-            while (it.hasNext()) {
-                list = it.next().getValue();
-                BaseType type = list.get(list.size() + pos);
-                if (!levelType.equals(type)) {
-                    return commonType;
-                }
-            }
-
-            commonType = levelType;
-        }
-
-        // This point is reached when the common type is a specific catch type. All the other
-        // catch types are subclasses, and so they don't need to be caught.
-
-        Iterator<BaseType> it = catchMap.keySet().iterator();
-        while (it.hasNext()) {
-            BaseType type = it.next();
-            if (type != commonType) {
-                it.remove();
-            }
-        }
-
-        return commonType;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public final String toString() {
-        return "Type {name=" + name() + ", descriptor=" + descriptor() +
-            ", isPrimitive=" + isPrimitive() + ", isInterface=" + isInterface() +
-            ", isArray=" + isArray() + ", elementType=" + nameOf(elementType()) +
-            ", stackMapCode=" + stackMapCode() + ", typeCode=" + typeCode() +
-            ", box=" + nameOf(box()) + ", unbox=" + nameOf(unbox()) +
-            '}';
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static String nameOf(BaseType type) {
@@ -722,7 +461,9 @@ abstract class BaseType implements Type, Typed {
      * Base class for Field and Method.
      */
     abstract class Member {
+
         protected int mFlags;
+
         private final String mName;
 
         Member(int flags, String name) {
@@ -732,48 +473,49 @@ abstract class BaseType implements Type, Typed {
         }
 
         final BaseType enclosingType() {
-            return BaseType.this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final boolean isPrivate() {
-            return (mFlags & FLAG_PRIVATE) != 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final void toPrivate() {
-            mFlags |= FLAG_PRIVATE;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final boolean isPackagePrivate() {
-            return (mFlags & (FLAG_PUBLIC | FLAG_PRIVATE | FLAG_PROTECTED)) == 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final boolean isStatic() {
-            return (mFlags & FLAG_STATIC) != 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final void toStatic() {
-            mFlags |= FLAG_STATIC;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final boolean isFinal() {
-            return (mFlags & FLAG_FINAL) != 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final void toFinal() {
-            mFlags |= FLAG_FINAL;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final String name() {
-            return mName;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public int hashCode() {
-            return name().hashCode();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     final class Field extends Member {
+
         private final BaseType mType;
 
         Field(int flags, BaseType type, String name) {
@@ -783,27 +525,24 @@ abstract class BaseType implements Type, Typed {
         }
 
         BaseType type() {
-            return mType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof Field other
-                && name().equals(other.name())
-                && type().equals(other.type())
-                && isStatic() == other.isStatic();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String toString() {
-            return "Field {name=" + name() + ", type=" + type().name() +
-                ", isPrivate=" + isPrivate() + ", isStatic=" + isStatic() +
-                ", isFinal=" + isFinal() + ", enclosingType=" + enclosingType().name() + '}';
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     final class Method extends Member {
+
         private final BaseType mReturnType;
+
         private final BaseType[] mParamTypes;
 
         private int mHash;
@@ -819,35 +558,31 @@ abstract class BaseType implements Type, Typed {
         }
 
         boolean isBridge() {
-            return (mFlags & FLAG_BRIDGE) != 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void toBridge() {
-            mFlags |= FLAG_BRIDGE;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         boolean isVarargs() {
-            return (mFlags & FLAG_VARARGS) != 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void toVarargs() {
-            mFlags |= FLAG_VARARGS;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         BaseType returnType() {
-            return mReturnType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         BaseType[] paramTypes() {
-            return mParamTypes;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         String descriptor() {
-            String desc = mDesc;
-            if (desc == null) {
-                mDesc = desc = makeDescriptor(mReturnType, mParamTypes);
-            }
-            return desc;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -855,9 +590,7 @@ abstract class BaseType implements Type, Typed {
          * sans parameter names.
          */
         String signature() {
-            var b = new StringBuilder().append(returnType().name()).append(' ').append(name());
-            appendParams(b);
-            return b.toString();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -866,70 +599,28 @@ abstract class BaseType implements Type, Typed {
          * hidden, then this method is simply returned.
          */
         Method tryNonHidden() {
-            final BaseType type = enclosingType();
-
-            if (!type.isHidden()) {
-                return this;
-            }
-
-            if ((mFlags & (FLAG_PRIVATE | FLAG_STATIC)) != 0 || "<init>".equals(name())) {
-                return null;
-            }
-
-            final var key = new MethodKey(returnType(), name(), paramTypes());
-
-            for (BaseType s = type.superType(); s != null; s = s.superType()) {
-                Method parent = s.methods().get(key);
-                if (parent != null && parent.allowHiddenOverride()) {
-                    return parent;
-                }
-            }
-
-            for (BaseType iface : type.interfaces()) {
-                Method parent = iface.methods().get(key);
-                if (parent != null && parent.allowHiddenOverride()) {
-                    return parent;
-                }
-            }
-
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private boolean allowHiddenOverride() {
             // Note that package-private overrides are simply rejected. A proper check requires
             // that both classes be in the same package and ClassLoader.
-            return
-                (mFlags & (FLAG_PRIVATE | FLAG_STATIC | FLAG_FINAL)) == 0 &&
-                !isPackagePrivate() && !enclosingType().isHidden();
+            return (mFlags & (FLAG_PRIVATE | FLAG_STATIC | FLAG_FINAL)) == 0 && !isPackagePrivate() && !enclosingType().isHidden();
         }
 
         @Override
         public int hashCode() {
-            int hash = mHash;
-            if (hash == 0) {
-                hash = name().hashCode();
-                hash = hash * 31 + mReturnType.hashCode();
-                hash = hash * 31 + Arrays.hashCode(mParamTypes);
-                mHash = hash;
-            }
-            return hash;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof Method other
-                && name().equals(other.name())
-                && returnType().equals(other.returnType())
-                && isStatic() == other.isStatic()
-                && Arrays.equals(mParamTypes, other.mParamTypes);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String toString() {
-            return "Method {name=" + name() + ", returnType=" + returnType().name() +
-                ", paramTypes=" + paramsToString() + ", isPrivate=" + isPrivate() +
-                ", isStatic=" + isStatic() + ", isFinal=" + isFinal() +
-                ", isBridge=" + isBridge() + ", enclosingType=" + enclosingType().name() + '}';
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private String paramsToString() {
@@ -940,7 +631,7 @@ abstract class BaseType implements Type, Typed {
 
         private void appendParams(StringBuilder b) {
             b.append('(');
-            for (int i=0; i<mParamTypes.length; i++) {
+            for (int i = 0; i < mParamTypes.length; i++) {
                 if (i > 0) {
                     b.append(", ");
                 }
@@ -951,8 +642,11 @@ abstract class BaseType implements Type, Typed {
     }
 
     static final class MethodKey {
+
         final BaseType returnType;
+
         final String name;
+
         final BaseType[] paramTypes;
 
         MethodKey(BaseType returnType, String name, BaseType... paramTypes) {
@@ -963,20 +657,16 @@ abstract class BaseType implements Type, Typed {
 
         @Override
         public boolean equals(Object obj) {
-            return this == obj || obj instanceof MethodKey other
-                && name.equals(other.name)
-                && returnType.equals(other.returnType)
-                && Arrays.equals(paramTypes, other.paramTypes);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public int hashCode() {
-            return name.hashCode() * 31 + Arrays.hashCode(paramTypes);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
-    private static final Map<ClassLoader, SoftReference<ConcurrentHashMap<Object, BaseType>>>
-        cCacheMap = new WeakHashMap<>();
+    private static final Map<ClassLoader, SoftReference<ConcurrentHashMap<Object, BaseType>>> cCacheMap = new WeakHashMap<>();
 
     private static synchronized ConcurrentHashMap<Object, BaseType> cache(ClassLoader loader) {
         SoftReference<ConcurrentHashMap<Object, BaseType>> cacheRef = cCacheMap.get(loader);
@@ -988,9 +678,7 @@ abstract class BaseType implements Type, Typed {
         return cache;
     }
 
-    private static BaseType cachePut(ConcurrentHashMap<Object, BaseType> cache,
-                                     Object key, BaseType type)
-    {
+    private static BaseType cachePut(ConcurrentHashMap<Object, BaseType> cache, Object key, BaseType type) {
         BaseType existing = cache.putIfAbsent(key, type);
         return existing == null ? type : existing;
     }
@@ -998,11 +686,13 @@ abstract class BaseType implements Type, Typed {
     // Called by InjectorTest to ensure that classes get unloaded. Soft references aren't
     // typically cleared right away.
     static synchronized void clearCaches() {
-        cCacheMap.clear();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static final class Primitive extends BaseType {
+
         private final int mStackMapCode, mTypeCode;
+
         private volatile SoftReference<BaseType> mBoxRef;
 
         private Primitive(int stackMapCode, int typeCode) {
@@ -1012,215 +702,164 @@ abstract class BaseType implements Type, Typed {
 
         @Override
         public boolean isPrimitive() {
-            return true;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean isInterface() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean isArray() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType elementType() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean classExists() {
-            return true;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int stackMapCode() {
-            return mStackMapCode;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int typeCode() {
-            return mTypeCode;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String name() {
-            return switch (mTypeCode) {
-                default -> "void";
-                case T_BOOLEAN -> "boolean";
-                case T_BYTE -> "byte";
-                case T_CHAR -> "char";
-                case T_SHORT -> "short";
-                case T_INT -> "int";
-                case T_FLOAT -> "float";
-                case T_LONG -> "long";
-                case T_DOUBLE -> "double";
-            };
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String descriptor() {
-            return switch (mTypeCode) {
-                default -> "V";
-                case T_BOOLEAN -> "Z";
-                case T_BYTE -> "B";
-                case T_CHAR -> "C";
-                case T_SHORT -> "S";
-                case T_INT -> "I";
-                case T_FLOAT -> "F";
-                case T_LONG -> "J";
-                case T_DOUBLE -> "D";
-            };
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType box() {
-            SoftReference<BaseType> boxRef = mBoxRef;
-            BaseType box;
-
-            if (boxRef == null || (box = boxRef.get()) == null) {
-                synchronized (this) {
-                    boxRef = mBoxRef;
-                    if (boxRef == null || (box = boxRef.get()) == null) {
-                        box = switch (mTypeCode) {
-                            default -> from(Void.class);
-                            case T_BOOLEAN -> from(Boolean.class);
-                            case T_BYTE -> from(Byte.class);
-                            case T_CHAR -> from(Character.class);
-                            case T_SHORT -> from(Short.class);
-                            case T_INT -> from(Integer.class);
-                            case T_FLOAT -> from(Float.class);
-                            case T_LONG -> from(Long.class);
-                            case T_DOUBLE -> from(Double.class);
-                        };
-
-                        mBoxRef = new SoftReference<>(box);
-                    }
-                }
-            }
-
-            return box;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType unbox() {
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isAssignableFrom(BaseType other) {
-            return this.equals(other);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Class<?> classType() {
-            return switch (mTypeCode) {
-                default -> void.class;
-                case T_BOOLEAN -> boolean.class;
-                case T_BYTE -> byte.class;
-                case T_CHAR -> char.class;
-                case T_SHORT -> short.class;
-                case T_INT -> int.class;
-                case T_FLOAT -> float.class;
-                case T_LONG -> long.class;
-                case T_DOUBLE -> double.class;
-            };
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return obj == this || baseType(obj) instanceof Primitive other
-                && mTypeCode == other.mTypeCode;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public int hashCode() {
-            return mTypeCode;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     private static abstract class Obj extends BaseType {
+
         @Override
         public final boolean isPrimitive() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int stackMapCode() {
-            return SM_OBJECT;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         final int typeCode() {
-            return T_OBJECT;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public final BaseType box() {
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class Null extends Obj {
+
         static final Null THE = new Null();
 
         @Override
         public boolean isInterface() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean isArray() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType elementType() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean classExists() {
-            return true;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int stackMapCode() {
-            return SM_NULL;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String name() {
-            return Object.class.getName();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String descriptor() {
-            return Object.class.descriptorString();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType unbox() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isAssignableFrom(BaseType other) {
-            return this.equals(other);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Class<?> classType() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     private static final class Array extends Obj {
+
         private final BaseType mElementType;
 
         private volatile String mName;
+
         private volatile String mDesc;
 
         private volatile Class mClass;
@@ -1231,99 +870,84 @@ abstract class BaseType implements Type, Typed {
 
         @Override
         public boolean isInterface() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean isArray() {
-            return true;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType elementType() {
-            return mElementType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String name() {
-            String name = mName;
-            if (name == null) {
-                mName = name = mElementType.name() + "[]";
-            }
-            return name;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String descriptor() {
-            String desc = mDesc;
-            if (desc == null) {
-                mDesc = desc = '[' + mElementType.descriptor();
-            }
-            return desc;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType unbox() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isAssignableFrom(BaseType other) {
-            return other == Null.THE || this.equals(other) ||
-                (other.isArray() && elementType().isAssignableFrom(other.elementType()));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Class<?> classType() {
-            Class clazz = mClass;
-            if (clazz == null) {
-                Class element = mElementType.classType();
-                if (element != null) {
-                    mClass = clazz = java.lang.reflect.Array.newInstance(element, 0).getClass();
-                }
-            }
-            return clazz;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean classExists() {
-            return classType() != null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         BaseType superType() {
-            return from(Object.class);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
-        Set<Method> findMethods(String methodName, BaseType[] params,
-                                int inherit, int staticAllowed,
-                                BaseType specificReturnType, BaseType[] specificParamTypes)
-        {
-            return superType().findMethods(methodName, params, inherit, staticAllowed,
-                                           specificReturnType, specificParamTypes);
+        Set<Method> findMethods(String methodName, BaseType[] params, int inherit, int staticAllowed, BaseType specificReturnType, BaseType[] specificParamTypes) {
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return obj == this || baseType(obj) instanceof Array other
-                && mElementType.equals(other.mElementType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public int hashCode() {
-            return mElementType.hashCode() * 31;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     private static class Clazz extends Obj {
+
         private final ClassLoader mLoader;
+
         private volatile Class mClass;
+
         private volatile String mName;
+
         private volatile String mDesc;
+
         protected volatile Boolean mIsInterface;
 
         protected volatile BaseType mSuperType;
+
         protected volatile Set<BaseType> mInterfaces;
 
         private volatile ConcurrentHashMap<String, Field> mFields;
@@ -1350,118 +974,57 @@ abstract class BaseType implements Type, Typed {
 
         @Override
         public final boolean isInterface() {
-            Boolean is = mIsInterface;
-            if (is == null) {
-                Class clazz = classType();
-                mIsInterface = is = clazz != null && clazz.isInterface();
-            }
-            return is;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public final boolean isArray() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public final BaseType elementType() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public final String name() {
-            String name = mName;
-            if (name == null) {
-                String desc = mDesc;
-                int end = desc.length();
-                if (desc.charAt(end - 1) == ';') {
-                    end--;
-                }
-                mName = name = desc.substring(1, end).replace('/', '.');
-            }
-            return name;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public final String descriptor() {
-            String desc = mDesc;
-            if (desc == null) {
-                mDesc = desc = 'L' + mName.replace('.', '/') + ';';
-            }
-            return desc;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType unbox() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isAssignableFrom(BaseType other) {
-            if (other == Null.THE || this.equals(other)) {
-                return true;
-            }
-
-            Class<?> thisClass = classType();
-            Class<?> otherClass = other.classType();
-
-            if (thisClass != null && otherClass != null) {
-                return thisClass.isAssignableFrom(otherClass);
-            }
-
-            if (other.isPrimitive()) {
-                return false;
-            }
-
-            if (thisClass == Object.class) {
-                return true;
-            }
-
-            BaseType otherSuperType = other.superType();
-            if (otherSuperType != null && isAssignableFrom(otherSuperType)) {
-                return true;
-            }
-
-            Set<BaseType> interfaces = other.interfaces();
-            if (interfaces != null) {
-                for (BaseType iface : interfaces) {
-                    if (isAssignableFrom(iface)) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Class<?> classType() {
-            Class clazz = mClass;
-            if (clazz == null) {
-                try {
-                    mClass = clazz = Class.forName(name(), true, mLoader);
-                } catch (ClassNotFoundException | LinkageError e) {
-                    // Ignore.
-                }
-            }
-            return clazz;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean classExists() {
-            return classType() != null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isHidden() {
-            Class clazz = classType();
-            return clazz != null && clazz.isHidden();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         BaseType nonHiddenBase() {
-            Class clazz = classType();
-            return (clazz == null || !clazz.isHidden()) ? this : findNonHiddenBase(clazz);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private static BaseType findNonHiddenBase(Class clazz) {
@@ -1473,47 +1036,16 @@ abstract class BaseType implements Type, Typed {
 
         @Override
         BaseType superType() {
-            BaseType superType = mSuperType;
-            if (superType == null) {
-                Class clazz = classType();
-                if (clazz != null) {
-                    clazz = clazz.getSuperclass();
-                    assign: {
-                        if (clazz == null) {
-                            if (!isInterface()) {
-                                break assign;
-                            }
-                            clazz = Object.class;
-                        }
-                        mSuperType = superType = from(clazz);
-                    }
-                }
-            }
-            return superType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Set<BaseType> interfaces() {
-            Set<BaseType> interfaces = mInterfaces;
-            if (interfaces == null) {
-                synchronized (this) {
-                    interfaces = mInterfaces;
-                    if (interfaces == null) {
-                        Class clazz = classType();
-                        if (clazz != null) {
-                            Set<BaseType> all = allInterfaces(null, clazz);
-                            interfaces = all == null ? Collections.emptySet() : all;
-                            mInterfaces = interfaces;
-                        }
-                    }
-                }
-            }
-            return interfaces;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private static Set<BaseType> allInterfaces(Set<BaseType> all, Class clazz) {
             Class[] interfaces = clazz.getInterfaces();
-
             if (interfaces != null && interfaces.length != 0) {
                 if (all == null) {
                     all = new LinkedHashSet<>(1);
@@ -1525,37 +1057,26 @@ abstract class BaseType implements Type, Typed {
                     all = allInterfaces(all, iface);
                 }
             }
-
             Class superclass = clazz.getSuperclass();
             if (superclass != null) {
                 all = allInterfaces(all, superclass);
             }
-
             return all;
         }
 
         @Override
         Map<String, Field> fields() {
-            Map<String, Field> fields = mFields;
-            if (fields == null) {
-                synchronized (this) {
-                    fields = mFields;
-                    if (fields == null) {
-                        fields = initFields();
-                    }
-                }
-            }
-            return fields;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Field defineField(int flags, BaseType type, String name) {
-            return defineField(false, flags, type, name);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Field inventField(int flags, BaseType type, String name) {
-            return defineField(true, flags, type, name);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private Field defineField(boolean invent, int flags, BaseType type, String name) {
@@ -1578,13 +1099,11 @@ abstract class BaseType implements Type, Typed {
                     throw new IllegalStateException("Field is already defined: " + name);
                 }
             }
-
             throw new IllegalStateException("Conflicting field exists: " + existing);
         }
 
         private Map<String, Field> initFields() {
             var fields = new ConcurrentHashMap<String, Field>();
-
             Class clazz = classType();
             if (clazz != null) {
                 for (var field : clazz.getDeclaredFields()) {
@@ -1594,72 +1113,17 @@ abstract class BaseType implements Type, Typed {
                     fields.put(name, new Field(flags, type, name));
                 }
             }
-
             return mFields = fields;
         }
 
         @Override
         Map<MethodKey, Method> methods() {
-            Map<MethodKey, Method> methods = mMethods;
-            if (methods == null) {
-                synchronized (this) {
-                    methods = mMethods;
-                    if (methods == null) {
-                        methods = initMethods();
-                    }
-                }
-            }
-            return methods;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
-        Set<Method> findMethods(String methodName, BaseType[] params,
-                                int inherit, int staticAllowed,
-                                BaseType specificReturnType, BaseType[] specificParamTypes)
-        {
-            BaseType type = this;
-
-            if (inherit > 0) {
-                type = type.superType();
-                if (type == null) {
-                    return Collections.emptySet();
-                }
-            }
-
-            var findMethods = mFindMethods;
-            if (findMethods == null) {
-                synchronized (this) {
-                    findMethods = mFindMethods;
-                    if (findMethods == null) {
-                        mFindMethods = findMethods = new ConcurrentHashMap<>();
-                    }
-                }
-            }
-
-            var subMap = findMethods.get(methodName);
-            if (subMap == null) {
-                subMap = new ConcurrentHashMap<>();
-                var existing = findMethods.putIfAbsent(methodName, subMap);
-                if (existing != null) {
-                    subMap = existing;
-                }
-            }
-
-            var findKey = new FindKey(params, inherit, staticAllowed,
-                                      specificReturnType, specificParamTypes);
-
-            Set<Method> results = subMap.get(findKey);
-
-            if (results != null) {
-                return results;
-            }
-
-            results = doFindMethods(type, methodName, params, inherit, staticAllowed,
-                                    specificReturnType, specificParamTypes);
-
-            subMap.put(findKey, results);
-
-            return results;
+        Set<Method> findMethods(String methodName, BaseType[] params, int inherit, int staticAllowed, BaseType specificReturnType, BaseType[] specificParamTypes) {
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private void uncacheFindMethod(String methodName) {
@@ -1669,19 +1133,13 @@ abstract class BaseType implements Type, Typed {
             }
         }
 
-        private static Set<Method> doFindMethods(BaseType type, String methodName,
-                                                 BaseType[] params, int inherit, int staticAllowed,
-                                                 BaseType specificReturnType,
-                                                 BaseType[] specificParamTypes)
-        {
+        private static Set<Method> doFindMethods(BaseType type, String methodName, BaseType[] params, int inherit, int staticAllowed, BaseType specificReturnType, BaseType[] specificParamTypes) {
             if (methodName.equals("<clinit>")) {
                 // Can't be invoked.
                 return Collections.emptySet();
             }
-
             var methods = new LinkedHashSet<Method>(4);
             addMethods(methods, type, methodName, params, staticAllowed);
-
             if (inherit >= 0) {
                 BaseType superType = type.superType();
                 while (superType != null) {
@@ -1689,7 +1147,6 @@ abstract class BaseType implements Type, Typed {
                     superType = superType.superType();
                 }
             }
-
             if (inherit == 0) {
                 Set<BaseType> interfaces = type.interfaces();
                 if (interfaces != null) {
@@ -1698,21 +1155,17 @@ abstract class BaseType implements Type, Typed {
                     }
                 }
             }
-
             if (specificReturnType != null && !methods.isEmpty()) {
                 methods.removeIf(m -> !specificReturnType.equals(m.returnType()));
             }
-
             if (specificParamTypes != null && !methods.isEmpty()) {
                 methods.removeIf(m -> !Arrays.equals(specificParamTypes, m.paramTypes()));
             }
-
             if (methods.size() > 1) {
                 Iterator<Method> it = methods.iterator();
                 Method best = it.next();
                 var bestSet = new LinkedHashSet<Method>(1);
                 bestSet.add(best);
-
                 while (it.hasNext()) {
                     Method candidate = it.next();
                     int cmp = Candidate.compare(params, best, candidate);
@@ -1726,10 +1179,8 @@ abstract class BaseType implements Type, Typed {
                         }
                     }
                 }
-
                 methods = bestSet;
             }
-
             if (methods.size() > 1) {
                 // If any non-bridge methods, remove the bridge methods.
                 int nonBridges = 0, bridges = 0;
@@ -1744,22 +1195,17 @@ abstract class BaseType implements Type, Typed {
                     methods.removeIf(Method::isBridge);
                 }
             }
-
             if (methods.isEmpty()) {
                 return Collections.emptySet();
             }
-
             return methods;
         }
 
-        private static void addMethods(Set<Method> methods, BaseType type, String methodName,
-                                       BaseType[] params, int staticAllowed)
-        {
+        private static void addMethods(Set<Method> methods, BaseType type, String methodName, BaseType[] params, int staticAllowed) {
             outer: for (Method m : type.methods().values()) {
                 if (!m.name().equals(methodName)) {
                     continue;
                 }
-
                 if (m.isStatic()) {
                     if (staticAllowed < 0) {
                         continue;
@@ -1767,15 +1213,12 @@ abstract class BaseType implements Type, Typed {
                 } else if (staticAllowed > 0) {
                     continue;
                 }
-
                 BaseType[] actualParams = m.paramTypes();
-
                 if (!m.isVarargs()) {
                     if (actualParams.length != params.length) {
                         continue;
                     }
-
-                    for (int i=0; i<params.length; i++) {
+                    for (int i = 0; i < params.length; i++) {
                         if (params[i].canConvertTo(actualParams[i]) == Integer.MAX_VALUE) {
                             continue outer;
                         }
@@ -1784,10 +1227,8 @@ abstract class BaseType implements Type, Typed {
                     if (params.length < actualParams.length - 1) {
                         continue;
                     }
-
                     BaseType varType = actualParams[actualParams.length - 1].elementType();
-
-                    for (int i=0; i<params.length; i++) {
+                    for (int i = 0; i < params.length; i++) {
                         BaseType actual = (i < actualParams.length - 1) ? actualParams[i] : varType;
                         if (params[i].canConvertTo(actual) == Integer.MAX_VALUE) {
                             if (i == actualParams.length - 1) {
@@ -1800,26 +1241,22 @@ abstract class BaseType implements Type, Typed {
                         }
                     }
                 }
-
                 methods.add(m);
             }
         }
 
         @Override
         Method defineMethod(int flags, BaseType returnType, String name, BaseType... paramTypes) {
-            return defineMethod(false, flags, returnType, name, paramTypes);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Method inventMethod(int flags, BaseType returnType, String name, BaseType... paramTypes) {
-            return defineMethod(true, flags, returnType, name, paramTypes);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
-        private Method defineMethod(boolean invent, int flags,
-                                    BaseType returnType, String name, BaseType... paramTypes)
-        {
+        private Method defineMethod(boolean invent, int flags, BaseType returnType, String name, BaseType... paramTypes) {
             var key = new MethodKey(returnType, name, paramTypes);
-
             Method existing;
             synchronized (this) {
                 Map<MethodKey, Method> methods = mMethods;
@@ -1828,8 +1265,7 @@ abstract class BaseType implements Type, Typed {
                 }
                 if (invent) {
                     existing = methods.get(key);
-                    return existing != null ? existing
-                        : new Method(flags, returnType, name, paramTypes);
+                    return existing != null ? existing : new Method(flags, returnType, name, paramTypes);
                 }
                 var method = new Method(flags, returnType, name, paramTypes);
                 existing = methods.putIfAbsent(key, method);
@@ -1841,13 +1277,11 @@ abstract class BaseType implements Type, Typed {
                     throw new IllegalStateException("Method is already defined: " + existing);
                 }
             }
-
             throw new IllegalStateException("Conflicting method exists: " + existing);
         }
 
         private Map<MethodKey, Method> initMethods() {
             var methods = new ConcurrentHashMap<MethodKey, Method>();
-
             Class clazz = classType();
             if (clazz != null) {
                 for (var method : clazz.getDeclaredMethods()) {
@@ -1857,85 +1291,75 @@ abstract class BaseType implements Type, Typed {
                     addMethod(methods, "<init>", ctor, VOID);
                 }
             }
-
             return mMethods = methods;
         }
 
-        private void addMethod(Map<MethodKey, Method> methods,
-                               String name, Executable method, BaseType returnType)
-        {
+        private void addMethod(Map<MethodKey, Method> methods, String name, Executable method, BaseType returnType) {
             int flags = method.getModifiers();
-
             Class<?>[] params = method.getParameterTypes();
             var paramTypes = new BaseType[params.length];
-            for (int i=0; i<params.length; i++) {
+            for (int i = 0; i < params.length; i++) {
                 paramTypes[i] = from(params[i]);
             }
-
             var key = new MethodKey(returnType, name, paramTypes);
             methods.put(key, new Method(flags, returnType, name, paramTypes));
         }
 
         @Override
         public boolean equals(Object obj) {
-            return obj == this || baseType(obj) instanceof Clazz other
-                && name().equals(other.name());
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public int hashCode() {
-            return name().hashCode();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * Composite key used to cache the results of doFindMethods.
          */
         private static final class FindKey {
+
             final BaseType[] params;
+
             final int inherit;
+
             final int staticAllowed;
+
             final BaseType specificReturnType;
+
             final BaseType[] specificParamTypes;
 
             final int hash;
 
-            FindKey(BaseType[] params, int inherit, int staticAllowed,
-                    BaseType specificReturnType,
-                    BaseType[] specificParamTypes)
-            {
+            FindKey(BaseType[] params, int inherit, int staticAllowed, BaseType specificReturnType, BaseType[] specificParamTypes) {
                 this.params = params;
                 this.inherit = inherit;
                 this.staticAllowed = staticAllowed;
                 this.specificReturnType = specificReturnType;
                 this.specificParamTypes = specificParamTypes;
-
                 int hash = Arrays.hashCode(params);
                 hash = hash * 31 + Objects.hashCode(specificReturnType);
                 hash = hash * 31 + Arrays.hashCode(specificParamTypes);
                 hash = hash + inherit;
                 hash = hash + (staticAllowed << 1);
-
                 this.hash = hash;
             }
 
             @Override
             public boolean equals(Object obj) {
-                return this == obj ||  obj instanceof FindKey other
-                    && Arrays.equals(params, other.params)
-                    && inherit == other.inherit
-                    && staticAllowed == other.staticAllowed
-                    && Objects.equals(specificReturnType, other.specificReturnType)
-                    && Arrays.equals(specificParamTypes, other.specificParamTypes);
+                throw new UnsupportedOperationException("STUB: not implemented");
             }
 
             @Override
             public int hashCode() {
-                return hash;
+                throw new UnsupportedOperationException("STUB: not implemented");
             }
         }
     }
 
     private static final class JavaLang extends Clazz {
+
         private volatile BaseType mUnbox;
 
         JavaLang(Class clazz) {
@@ -1944,29 +1368,12 @@ abstract class BaseType implements Type, Typed {
 
         @Override
         public BaseType unbox() {
-            BaseType unbox = mUnbox;
-
-            if (unbox == null) {
-                switch (name().substring(10)) {
-                    case "Boolean" -> unbox = BOOLEAN;
-                    case "Byte" -> unbox = BYTE;
-                    case "Short" -> unbox = SHORT;
-                    case "Character" -> unbox = CHAR;
-                    case "Integer" -> unbox = INT;
-                    case "Float" -> unbox = FLOAT;
-                    case "Double" -> unbox = DOUBLE;
-                    case "Long" -> unbox = LONG;
-                    case "Void" -> unbox = VOID;
-                }
-
-                mUnbox = unbox;
-            }
-
-            return unbox;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     private static final class NewClazz extends Clazz {
+
         // Keep a weak reference to TheClassMaker because NewClazz instances can live a long
         // time as FindKey parameters. A null reference should never be observed because access
         // to NewClazz instances is only possible via classes which maintain a strong reference
@@ -1980,57 +1387,37 @@ abstract class BaseType implements Type, Typed {
 
         @Override
         public Class<?> classType() {
-            // It doesn't exist yet, so don't try loading it. Doing so causes the ClassLoader
-            // to allocate a lock object, and it might never be reclaimed.
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean classExists() {
-            return true;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         TheClassMaker makerType() {
-            return mMakerRef.get();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         BaseType superType() {
-            BaseType superType = mSuperType;
-            if (superType == null) {
-                TheClassMaker makerType = makerType();
-                BaseType candidate = makerType.superTypeNonNull();
-                if (!candidate.equals(makerType.type())) {
-                    mSuperType = superType = candidate;
-                }
-            }
-            return superType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Set<BaseType> interfaces() {
-            Set<BaseType> interfaces = mInterfaces;
-            if (interfaces == null) {
-                synchronized (this) {
-                    interfaces = mInterfaces;
-                    if (interfaces == null) {
-                        mInterfaces = interfaces = makerType().allInterfaces();
-                    }
-                }
-            }
-            return interfaces;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void resetInherited() {
-            mSuperType = null;
-            mInterfaces = null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void toInterface() {
-            mIsInterface = true;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 }

@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 /**
@@ -25,6 +24,7 @@ package org.cojen.maker;
  * @see Variable#condy condy
  */
 public interface Bootstrap {
+
     /**
      * Invoke a dynamically generated constant, or a dynamically generated method that has no
      * parameters.
@@ -36,7 +36,7 @@ public interface Bootstrap {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default Variable invoke(Object type, String name) {
-        return invoke(type, name, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -59,6 +59,6 @@ public interface Bootstrap {
      * @hidden
      */
     default Variable invoke(Object returnType, String name, Object[] types) {
-        return invoke(returnType, name, types, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 }

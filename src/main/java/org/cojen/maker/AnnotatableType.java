@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.util.ArrayList;
@@ -23,12 +22,12 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 
- *
  * @author Brian S. O'Neill
  */
 final class AnnotatableType extends BaseType {
+
     private final BaseType mBase;
+
     private final ArrayList<AnnMaker> mAnnotations;
 
     private boolean mFrozen;
@@ -52,53 +51,52 @@ final class AnnotatableType extends BaseType {
 
     @Override
     public String name() {
-        return mBase.name();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public String descriptor() {
-        return mBase.descriptor();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Class<?> classType() {
-        return mBase.classType();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public boolean isPrimitive() {
-        return mBase.isPrimitive();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public boolean isInterface() {
-        return mBase.isInterface();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public boolean isArray() {
-        return mBase.isArray();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public BaseType elementType() {
-        return mBase.elementType();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public BaseType asArray() {
-        return new AnnotatableType(super.asArray());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public BaseType box() {
-        return withBaseType(mBase.box());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public BaseType unbox() {
-        BaseType unboxed = mBase.unbox();
-        return unboxed == null ? null : withBaseType(unboxed);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private synchronized AnnotatableType withBaseType(BaseType base) {
@@ -117,107 +115,86 @@ final class AnnotatableType extends BaseType {
 
     @Override
     public Type annotatable() {
-        return new AnnotatableType(mBase, this);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public synchronized AnnotationMaker addAnnotation(Object annotationType, boolean visible) {
-        if (mFrozen) {
-            throw new IllegalStateException("Type is frozen");
-        }
-        var am = new AnnMaker(annotationType, visible);
-        mAnnotations.add(am);
-        return am;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public synchronized void freeze() {
-        if (!mFrozen) {
-            mFrozen = true;
-            for (AnnMaker am : mAnnotations) {
-                am.freeze();
-            }
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public BaseType unannotated() {
-        return mBase;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     boolean isAnnotatable() {
-        return true;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public synchronized int hashCode() {
-        return mBase.hashCode();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public synchronized boolean equals(Object obj) {
-        return mBase.equals(obj);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     boolean isAssignableFrom(BaseType other) {
-        return mBase.isAssignableFrom(other);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     boolean classExists() {
-        return mBase.classExists();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     int stackMapCode() {
-        return mBase.stackMapCode();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     int typeCode() {
-        return mBase.typeCode();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     void applyAnnotations(TheClassMaker classMaker, TypeAnnotationMaker.Target target) {
-        applyAnnotations(classMaker, classMaker, target);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     void applyAnnotations(ClassMember member, TypeAnnotationMaker.Target target) {
-        applyAnnotations(member, member.mClassMaker, target);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
-    void applyAnnotations(Attributed dest, TheClassMaker classMaker,
-                          TypeAnnotationMaker.Target target)
-    {
-        applyAnnotations(this, dest, classMaker, target);
+    void applyAnnotations(Attributed dest, TheClassMaker classMaker, TypeAnnotationMaker.Target target) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
-    private static void applyAnnotations(AnnotatableType at,
-                                         Attributed dest, TheClassMaker classMaker,
-                                         TypeAnnotationMaker.Target target)
-    {
+    private static void applyAnnotations(AnnotatableType at, Attributed dest, TheClassMaker classMaker, TypeAnnotationMaker.Target target) {
         while (true) {
             at.freeze();
-
             for (AnnMaker am : at.mAnnotations) {
-                TypeAnnotationMaker tam = dest.addTypeAnnotationMaker
-                    (new TypeAnnotationMaker(classMaker, am.mType, target), am.mVisible);
+                TypeAnnotationMaker tam = dest.addTypeAnnotationMaker(new TypeAnnotationMaker(classMaker, am.mType, target), am.mVisible);
                 am.apply(tam);
             }
-
             BaseType elementType = at.elementType();
-
             if (!(elementType instanceof AnnotatableType)) {
                 break;
             }
-
             at = (AnnotatableType) elementType;
-
             target = target.copy();
             target.addArrayType();
         }
@@ -225,80 +202,80 @@ final class AnnotatableType extends BaseType {
 
     @Override
     ClassMaker makerType() {
-        return mBase.makerType();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     boolean isHidden() {
-        return mBase.isHidden();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     BaseType nonHiddenBase() {
-        return mBase.nonHiddenBase();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     BaseType superType() {
-        return mBase.superType();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     Set<BaseType> interfaces() {
-        return mBase.interfaces();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     void resetInherited() {
-        mBase.resetInherited();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     void toInterface() {
-        mBase.toInterface();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     Map<String, Field> fields() {
-        return mBase.fields();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     Field defineField(int flags, BaseType type, String name) {
-        return mBase.defineField(flags, type, name);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     Field inventField(int flags, BaseType type, String name) {
-        return mBase.inventField(flags, type, name);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     Map<MethodKey, Method> methods() {
-        return mBase.methods();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
-    Set<Method> findMethods(String methodName, BaseType[] params, int inherit, int staticAllowed,
-                            BaseType specificReturnType, BaseType[] specificParamTypes)
-    {
-        return mBase.findMethods(methodName, params, inherit, staticAllowed,
-                                 specificReturnType, specificParamTypes);
+    Set<Method> findMethods(String methodName, BaseType[] params, int inherit, int staticAllowed, BaseType specificReturnType, BaseType[] specificParamTypes) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     Method defineMethod(int flags, BaseType returnType, String name, BaseType... paramTypes) {
-        return mBase.defineMethod(flags, returnType, name, paramTypes);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     Method inventMethod(int flags, BaseType returnType, String name, BaseType... paramTypes) {
-        return mBase.inventMethod(flags, returnType, name, paramTypes);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static final class AnnMaker implements AnnotationMaker {
+
         private final Object mType;
+
         private final boolean mVisible;
+
         private final LinkedHashMap<String, Object> mValues;
 
         private AnnMaker mParent;
@@ -307,12 +284,10 @@ final class AnnotatableType extends BaseType {
 
         AnnMaker(Object type, boolean visible) {
             Objects.requireNonNull(type);
-
             if (type instanceof Typed typed) {
                 // Avoid maintaining a long-lived reference to a ClassMaker, etc.
                 type = typed.type();
             }
-
             mType = type;
             mVisible = visible;
             mValues = new LinkedHashMap<>();
@@ -320,25 +295,16 @@ final class AnnotatableType extends BaseType {
 
         @Override
         public synchronized void put(String name, Object value) {
-            if (mFrozen) {
-                throw new IllegalStateException("Type is frozen");
-            }
-            if (mValues.containsKey(name)) {
-                throw new IllegalStateException();
-            }
-            mValues.put(name, consume(this, value));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private static Object consume(AnnMaker parent, Object value) {
             Class<?> clazz = value.getClass();
-
-            if (Variable.unboxedType(clazz) != null || value instanceof String ||
-                value instanceof Enum || value instanceof Class || value instanceof Typed)
-            {
+            if (Variable.unboxedType(clazz) != null || value instanceof String || value instanceof Enum || value instanceof Class || value instanceof Typed) {
                 // Okay.
             } else if (clazz.isArray()) {
                 int length = java.lang.reflect.Array.getLength(value);
-                for (int i=0; i<length; i++) {
+                for (int i = 0; i < length; i++) {
                     consume(parent, java.lang.reflect.Array.get(value, i));
                 }
             } else if (value instanceof AnnMaker am) {
@@ -349,18 +315,12 @@ final class AnnotatableType extends BaseType {
             } else {
                 throw new IllegalArgumentException();
             }
-
             return value;
         }
 
         @Override
         public synchronized AnnotationMaker newAnnotation(Object annotationType) {
-            if (mFrozen) {
-                throw new IllegalStateException("Type is frozen");
-            }
-            var am = new AnnMaker(annotationType, mVisible);
-            am.mParent = this;
-            return am;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private synchronized void freeze() {

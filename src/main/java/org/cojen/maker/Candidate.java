@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 /**
@@ -22,6 +21,7 @@ package org.cojen.maker;
  * @author Brian S O'Neill
  */
 final class Candidate {
+
     /**
      * Compares method which have the same number of parameters, which are known to be all
      * possible candidates to bind to. For a method to be strictly "better" than another, all
@@ -31,77 +31,11 @@ final class Candidate {
      * @return -1 if method a is better, 1 if b is better, or 0 if neither is strictly better
      */
     public static int compare(BaseType[] params, BaseType.Method a, BaseType.Method b) {
-        BaseType[] aParams = a.paramTypes();
-        BaseType[] bParams = b.paramTypes();
-
-        int best = 0;
-
-        for (int i=0; i<params.length; i++) {
-            if (i >= aParams.length || i >= bParams.length) {
-                // Assume varargs.
-                break;
-            }
-            int cmp = compare(params[i], aParams[i], bParams[i]);
-            if (best == 0) {
-                best = cmp;
-            } else if (cmp != 0 && best != cmp) {
-                return 0;
-            }
-        }
-
-        if (best == 0) {
-            if (a.isVarargs()) {
-                if (!b.isVarargs()) {
-                    return 1;
-                }
-            } else if (b.isVarargs()) {
-                return -1;
-            }
-        }
-
-        return best;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public static int compare(BaseType param, BaseType aParam, BaseType bParam) {
-        int aCost = param.canConvertTo(aParam);
-        int bCost = param.canConvertTo(bParam);
-
-        if (aCost != bCost) {
-            return aCost < bCost ? -1 : 1;
-        }
-
-        if (aCost != 0) {
-            return 0;
-        }
-
-        if (param.equals(aParam)) {
-            return param.equals(bParam) ? 0 : -1;
-        } else if (param.equals(bParam)) {
-            return 1;
-        }
-
-        // Both a and b are supertypes of the actual param.
-
-        if (param.isArray()) {
-            if (aParam.isArray()) {
-                if (bParam.isArray()) {
-                    return compare(root(param), root(aParam), root(bParam));
-                } else {
-                    return -1;
-                }
-            } else {
-                if (bParam.isArray()) {
-                    return 1;
-                } else {
-                    return 0; // not expected
-                }
-            }
-        }
-
-        int aSpec = specialization(aParam);
-        int bSpec = specialization(bParam);
-
-        return Integer.compare(bSpec, aSpec);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static BaseType root(BaseType type) {

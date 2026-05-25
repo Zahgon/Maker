@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.invoke.CallSite;
@@ -24,9 +23,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.StringConcatFactory;
 import java.lang.invoke.VarHandle;
-
 import java.lang.reflect.Modifier;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -38,23 +35,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-
 import java.util.function.Consumer;
-
 import static java.lang.invoke.MethodHandleInfo.*;
-
 import static java.util.Objects.*;
-
 import static org.cojen.maker.Opcodes.*;
 import static org.cojen.maker.BaseType.*;
 import static org.cojen.maker.BytesOut.*;
 
 /**
- * 
- *
  * @author Brian S O'Neill
  */
 class TheMethodMaker extends ClassMember implements MethodMaker {
+
     private static final int MAX_CODE_LENGTH = 65535;
 
     private static final boolean OPTIMIZE = true;
@@ -62,7 +54,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     // Accessed by tests. Don't access the constant directly because changing it requires that
     // the tests be recompiled.
     static boolean optimizeEnabled() {
-        return OPTIMIZE;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     final BaseType.Method mMethod;
@@ -72,10 +64,13 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private int mLineNum = -1;
 
     private Op mFirstOp;
+
     private Op mLastOp;
 
     private ClassVar mClassVar;
+
     private ParamVar mThisVar;
+
     private SuperVar mSuperVar;
 
     private List<Handler> mExceptionHandlers;
@@ -83,14 +78,16 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private Lab mReturnLabel;
 
     // Remaining fields are only used when doFinish is called.
-
     private byte[] mCode;
+
     private int mCodeLen;
 
     private LocalVar[] mVars;
 
     private LocalVar[] mStack;
+
     private int mStackSize;
+
     private int mMaxStackSlot;
 
     // Count of labels which need to be positioned to define all branch targets.
@@ -109,13 +106,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     TheMethodMaker(TheClassMaker classMaker, BaseType.Method method) {
         super(classMaker, method.name(), method.descriptor());
         mMethod = method;
-
         if (method.returnType().isAnnotatable()) {
             method.returnType().applyAnnotations(this, new TypeAnnotationMaker.Target0(0x14));
         }
-
         BaseType[] paramTypes = method.paramTypes();
-        for (int i=0; i<paramTypes.length; i++) {
+        for (int i = 0; i < paramTypes.length; i++) {
             BaseType paramType = paramTypes[i];
             if (paramType.isAnnotatable()) {
                 paramType.applyAnnotations(this, new TypeAnnotationMaker.Target1(0x16, i));
@@ -135,10 +130,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Must call on each clinit method.
      */
     void useReturnLabel() {
-        if (mReturnLabel != null) {
-            throw new IllegalStateException();
-        }
-        mReturnLabel = new Lab();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private void positionReturnLabel() {
@@ -149,205 +141,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     }
 
     void doFinish() {
-        if (mFinished != 0 || (mModifiers & (Modifier.ABSTRACT | Modifier.NATIVE)) != 0) {
-            return;
-        }
-
-        positionReturnLabel();
-
-        if (flowsThroughEnd(mLastOp)) {
-            if (mMethod.returnType() == VOID) {
-                if (mLastOp == null &&
-                    "<init>".equals(name()) && mMethod.paramTypes().length == 0)
-                {
-                    invokeSuperConstructor();
-                }
-                doReturn();
-            } else if (mLastOp == null) {
-                throw finishFail("End reached without returning: " + mMethod.returnType().name());
-            }
-        }
-
-        if (mParams == null) {
-            // Note that "this" is treated as param 0.
-            initParams();
-        }
-
-        List<LocalVar> varList = new ArrayList<>();
-        BitSet varUsage = new BitSet();
-
-        for (LocalVar param : mParams) {
-            varList.add(param);
-            varUsage.set(param.mSlot);
-        }
-
-        // Perform flow analysis for assigning variable slots and building the StackMapTable.
-        int opCount, maxLocals;
-        {
-            Flow flow = new Flow(varList, varUsage);
-            flow.run(mFirstOp);
-            opCount = flow.mOpCount;
-            maxLocals = flow.nextSlot();
-            if (maxLocals >= 65536) {
-                throw finishFail("Too many local variables");
-            }
-        }
-
-        // Remove unvisited exception handlers.
-        if (mExceptionHandlers != null) {
-            Iterator<Handler> it = mExceptionHandlers.iterator();
-            while (it.hasNext()) {
-                Handler h = it.next();
-                if (!h.mEndLab.isPositioned()) {
-                    throw finishFail("Unpositioned exception handler end label");
-                }
-                if (!h.mHandlerLab.isVisited()) {
-                    it.remove();
-                }
-            }
-        }
-
-        mVars = varList.toArray(new LocalVar[varList.size()]);
-
-        Arrays.sort(mVars); // sort by slot, as required by Lab.appendTo
-
-        mStackMapTable = new StackMapTable(mConstants);
-
-        mCode = new byte[Math.min(MAX_CODE_LENGTH, opCount * 2)];
-        mStack = new LocalVar[8];
-
-        Attribute.LineNumberTable lineNumberTable;
-
-        Op lastAppendedOp = null;
-
-        while (true) {
-            mCodeLen = 0;
-
-            mStackSize = 0;
-            mMaxStackSlot = 0;
-            mUnpositionedLabels = 0;
-            mFinished = 0;
-
-            int lastLineNum = -1;
-            lineNumberTable = null;
-
-            for (Op op = mFirstOp; op != null; op = op.mNext) {
-                if (op.isVisited()) { // only append if visited by flow analysis
-                    int lineNum = op.lineNum();
-
-                    if (lineNum >= 0 && lineNum != lastLineNum) {
-                        if (lineNumberTable == null) {
-                            lineNumberTable = new Attribute.LineNumberTable(mConstants);
-                        }
-                        lineNumberTable.add(mCodeLen, lineNum);
-                        lastLineNum = lineNum;
-                    }
-
-                    op.appendTo(this);
-
-                    lastAppendedOp = op;
-                }
-            }
-
-            if (mUnpositionedLabels != 0) {
-                throw finishFail("Unpositioned labels in method: " + mUnpositionedLabels);
-            }
-
-            if (mFinished >= 0) {
-                break;
-            }
-
-            // Wide forward branches were detected, so code needs to be rebuilt.
-
-            for (Op op = mFirstOp; op != null; op = op.mNext) {
-                op.reset();
-            }
-
-            mStackMapTable.reset();
-
-            new Flow(varList, varUsage).run(mFirstOp);
-        }
-
-        // Apply local variable names and signatures.
-        Attribute.LocalVariableTable localVariableTable = null;
-        Attribute.LocalVariableTable localVariableTypeTable = null;
-
-        {
-            ConstantPool constants = mConstants;
-
-            for (LocalVar v : mVars) {
-                int slot = v.mSlot;
-                String name;
-                if (slot < 0 || (name = v.name()) == null) {
-                    continue;
-                }
-
-                if (localVariableTable == null) {
-                    localVariableTable = new Attribute.LocalVariableTable
-                        (constants, "LocalVariableTable");
-                }
-
-                // Without support for variable scopes, just cover the whole range.
-                ConstantPool.C_UTF8 nameConstant = constants.addUTF8(name);
-                localVariableTable.add(0, Integer.MAX_VALUE, nameConstant,
-                                       constants.addUTF8(v.mType.descriptor()), slot);
-
-                String signature = v.mSignature;
-
-                if (signature != null) {
-                    if (localVariableTypeTable == null) {
-                        localVariableTypeTable = new Attribute.LocalVariableTable
-                            (constants, "LocalVariableTypeTable");
-                    }
-
-                    // Without support for variable scopes, just cover the whole range.
-                    localVariableTypeTable.add(0, Integer.MAX_VALUE, nameConstant,
-                                               constants.addUTF8(signature), slot);
-                }
-            }
-        }
-
-        mFirstOp = null;
-        mLastOp = null;
-        mReturnLabel = null;
-        mVars = null;
-        mStack = null;
-
-        if (mThisVar instanceof InitThisVar && mThisVar.smCode() == SM_UNINIT_THIS) {
-            throw finishFail("Super or this constructor is never invoked");
-        }
-
-        if (flowsThroughEnd(lastAppendedOp)) {
-            throw finishFail("End reached without returning");
-        }
-
-        var codeAttr = new Attribute.Code
-            (mConstants, mMaxStackSlot, maxLocals, mCode, mCodeLen, mExceptionHandlers);
-
-        mExceptionHandlers = null;
-
-        if (mStackMapTable.finish(mParams)) {
-            codeAttr.addAttribute(mStackMapTable);
-            mStackMapTable = null;
-        }
-
-        mParams = null;
-
-        if (lineNumberTable != null && lineNumberTable.finish(mCodeLen)) {
-            codeAttr.addAttribute(lineNumberTable);
-        }
-
-        if (localVariableTable != null && localVariableTable.finish(mCodeLen)) {
-            codeAttr.addAttribute(localVariableTable);
-        }
-
-        if (localVariableTypeTable != null && localVariableTypeTable.finish(mCodeLen)) {
-            codeAttr.addAttribute(localVariableTypeTable);
-        }
-
-        addAttribute(codeAttr);
-
-        mFinished = 1;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private IllegalStateException finishFail(String message) {
@@ -358,40 +152,14 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Stitch methods together and finish as one. List can be null or empty.
      */
     static void doFinish(List<TheMethodMaker> list) {
-        int size;
-        if (list == null || (size = list.size()) == 0) {
-            return;
-        }
-
-        final TheMethodMaker first = list.get(0);
-        first.positionReturnLabel();
-
-        for (int i=1; i<size; i++) {
-            TheMethodMaker next = list.get(i);
-            if (next.mFirstOp == null) {
-                continue;
-            }
-
-            next.positionReturnLabel();
-            first.mLastOp.mNext = next.mFirstOp;
-            first.mLastOp = next.mLastOp;
-
-            if (next.mExceptionHandlers != null) {
-                if (first.mExceptionHandlers == null) {
-                    first.mExceptionHandlers = next.mExceptionHandlers;
-                } else {
-                    first.mExceptionHandlers.addAll(next.mExceptionHandlers);
-                }
-            }
-        }
-
-        first.doFinish();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * Overridden by the subclass which allows standalone methods to be defined.
      */
     protected void disallowFinish(boolean disallow) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static boolean flowsThroughEnd(Op lastOp) {
@@ -410,151 +178,82 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
     @Override
     public Type getReturnType() {
-        return mMethod.returnType();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Type[] getParamTypes() {
-        return mMethod.paramTypes().clone();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker public_() {
-        mModifiers = Modifiers.toPublic(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker private_() {
-        mModifiers = Modifiers.toPrivate(mModifiers);
-        mMethod.toPrivate();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker protected_() {
-        mModifiers = Modifiers.toProtected(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker static_() {
-        if (mParams != null) {
-            throw new IllegalStateException
-                ("Cannot become static after parameters have been accessed");
-        }
-        mModifiers = Modifiers.toStatic(mModifiers);
-        mMethod.toStatic();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker final_() {
-        mModifiers = Modifiers.toFinal(mModifiers);
-        mMethod.toFinal();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker synchronized_() {
-        mModifiers = Modifiers.toSynchronized(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker abstract_() {
-        mModifiers = Modifiers.toAbstract(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker native_() {
-        mModifiers = Modifiers.toNative(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker synthetic() {
-        mModifiers = Modifiers.toSynthetic(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker bridge() {
-        mModifiers = Modifiers.toBridge(mModifiers);
-        mMethod.toBridge();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker receiverType(Type type) {
-        BaseType receiverType = mClassMaker.typeFrom(type);
-
-        if (Modifier.isStatic(mModifiers)) {
-            throw new IllegalStateException("Not an instance method");
-        }
-        if (mParams != null) {
-            throw new IllegalStateException("Parameters have been accessed");
-        }
-
-        initParams(receiverType);
-
-        if (receiverType.isAnnotatable()) {
-            receiverType.applyAnnotations(this, new TypeAnnotationMaker.Target0(0x15));
-        }
-
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker varargs() {
-        BaseType[] params = mMethod.paramTypes();
-        if (params.length == 0 || !params[params.length - 1].isArray()) {
-            throw new IllegalStateException();
-        }
-        mModifiers = Modifiers.toVarArgs(mModifiers);
-        mMethod.toVarargs();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker throws_(Object type) {
-        if (mExceptionsThrown == null) {
-            mExceptionsThrown = new Attribute.ConstantList(mConstants, "Exceptions");
-            addAttribute(mExceptionsThrown);
-        }
-        BaseType thrownType = mClassMaker.typeFrom(type);
-        mExceptionsThrown.add(mConstants.addClass(thrownType));
-        if (thrownType.isAnnotatable()) {
-            thrownType.applyAnnotations
-                (this, new TypeAnnotationMaker.Target2(0x17, mExceptionsThrown.size() - 1));
-        }
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodMaker override() {
-        if (Modifier.isStatic(mModifiers) || Modifier.isPrivate(mModifiers)) {
-            throw new IllegalStateException("Not defining a virtual method");
-        }
-
-        BaseType thisType = mClassMaker.type();
-        var key = new BaseType.MethodKey
-            (mMethod.returnType(), mMethod.name(), mMethod.paramTypes());
-
-        for (BaseType s = thisType.superType(); s != null; s = s.superType()) {
-            if (override(s.methods().get(key))) {
-                return this;
-            }
-        }
-
-        for (BaseType iface : thisType.interfaces()) {
-            if (override(iface.methods().get(key))) {
-                return this;
-            }
-        }
-
-        throw new IllegalStateException("Not overriding a virtual method");
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private boolean override(BaseType.Method method) {
@@ -564,83 +263,49 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             }
             return true;
         }
-
         return false;
     }
 
     @Override
     public MethodMaker signature(Object... components) {
-        addSignature(components);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public ClassVar class_() {
-        if (mClassVar == null) {
-            mClassVar = new ClassVar(BaseType.from(Class.class));
-        }
-        return mClassVar;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public LocalVar this_() {
-        while (true) {
-            if (mThisVar != null) {
-                return mThisVar;
-            }
-            if (mParams == null) {
-                initParams();
-                continue;
-            }
-            throw new IllegalStateException("Not an instance method");
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @return null if defining a static method
      */
     LocalVar tryThis() {
-        LocalVar this_ = mThisVar;
-        if (this_ == null && mParams == null) {
-            initParams();
-            this_ = mThisVar;
-        }
-        return this_;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Variable super_() {
-        return mSuperVar == null ? (mSuperVar = new SuperVar()) : mSuperVar;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Variable super_(Object objType) {
-        BaseType type = mClassMaker.typeFrom(objType);
-        if (mClassMaker.type().interfaces().contains(type)) {
-            return new IfaceSuperVar(type);
-        }
-        throw new IllegalStateException();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Parameter param(int index) {
-        if (index < 0) {
-            throw new IndexOutOfBoundsException();
-        }
-        ParamVar[] params = params();
-        if (mThisVar != null) {
-            index++;
-        }
-        return params[index];
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public int paramCount() {
-        int count = params().length;
-        if (mThisVar != null) {
-            count--;
-        }
-        return count;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private ParamVar[] params() {
@@ -659,26 +324,20 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private void initParams(BaseType thisType) {
         int count = mMethod.paramTypes().length;
         int slot = 0;
-
         if (!Modifier.isStatic(mModifiers)) {
             if (thisType == null) {
                 thisType = mClassMaker.type();
             }
-            mThisVar = "<init>".equals(name())
-                ? new InitThisVar(thisType)
-                : new ParamVar(thisType, 0);
+            mThisVar = "<init>".equals(name()) ? new InitThisVar(thisType) : new ParamVar(thisType, 0);
             mThisVar.mSlot = 0;
             count++;
             slot = 1;
         }
-
         int i = 0;
         mParams = new ParamVar[count];
-
         if (mThisVar != null) {
             mParams[i++] = mThisVar;
         }
-
         for (BaseType t : mMethod.paramTypes()) {
             var param = new ParamVar(t, i);
             param.mSlot = slot;
@@ -689,33 +348,27 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
     @Override
     public LocalVar var(Object type) {
-        return new LocalVar(mClassMaker.typeFrom(type));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void lineNum(int num) {
-        if (num < 0) {
-            throw new IllegalArgumentException();
-        }
-        mLineNum = num;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Label label() {
-        return new Lab();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void goto_(Label label) {
-        addBranchOp(GOTO, 0, label);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void return_() {
-        if (mMethod.returnType() != VOID) {
-            throw new IllegalStateException("Must return a value from this method");
-        }
-        doReturn();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private void doReturn() {
@@ -728,38 +381,16 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
     @Override
     public void return_(Object value) {
-        BaseType type = mMethod.returnType();
-
-        if (type == VOID) {
-            if (value instanceof Typed typed && typed.type() == VOID) {
-                doReturn();
-                return;
-            }
-            throw new IllegalStateException("Cannot return a value from this method");
-        }
-
-        byte op = switch (type.stackMapCode()) {
-            default -> throw new IllegalStateException("Unsupported return type: " + type.name());
-            case SM_INT -> IRETURN;
-            case SM_FLOAT -> FRETURN;
-            case SM_DOUBLE -> DRETURN;
-            case SM_LONG -> LRETURN;
-            case SM_OBJECT -> ARETURN;
-        };
-
-        addPushOp(type, value);
-        addOp(new ReturnOp(op, 1));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldVar field(String name) {
-        return field(mClassMaker.type(), name);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     FieldVar field(BaseType type, String name) {
-        BaseType.Field field = findField(type, name);
-        LocalVar instance = field.isStatic() ? null : this_();
-        return new FieldVar(instance, mConstants.addField(type, field));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private BaseFieldVar field(LocalVar var, String name) {
@@ -773,48 +404,41 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
     private BaseType.Field findField(BaseType type, String name) {
         BaseType.Field field = type.findField(name);
-
         if (field == null) {
             String message = "Field not found in " + type.name() + ": " + name;
-
             if (!type.classExists()) {
                 message = message + " (class not found)";
             }
-
             throw new IllegalStateException(message);
         }
-
         return field;
     }
 
     @Override
     public Variable invoke(String name, Object... values) {
-        return doInvoke(mClassMaker.type(), tryThis(), name, 0, values, null, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void invokeSuperConstructor(Object... values) {
-        invokeConstructor(mClassMaker.superClass(), values);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void invokeThisConstructor(Object... values) {
-        invokeConstructor(mClassMaker.mThisClass, values);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private void invokeConstructor(ConstantPool.C_Class type, Object[] values) {
         if (!"<init>".equals(name())) {
             throw new IllegalStateException("Not defining a constructor");
         }
-
         doInvoke(type.mType, this_(), "<init>", -1, values, null, null);
-
         addOp(new Op() {
+
             @Override
             void appendTo(TheMethodMaker m) {
-                // Flow analysis doesn't support variable types changing, so change it when the
-                // code is built. This trick doesn't work when making spaghetti code.
-                ((InitThisVar) this_()).ready();
+                throw new UnsupportedOperationException("STUB: not implemented");
             }
         });
     }
@@ -827,258 +451,18 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * @param specificReturnType optional
      * @param specificParamTypes optional
      */
-    LocalVar doInvoke(BaseType type,
-                      OwnedVar instance,
-                      String methodName,
-                      int inherit,
-                      Object[] args,
-                      BaseType specificReturnType,
-                      BaseType[] specificParamTypes)
-    {
-        int staticAllowed;
-        if (methodName.equals("<init>")) {
-            if (inherit == -1) {
-                // Calling a constructor for new object allocation.
-                staticAllowed = -1; // not static
-            } else {
-                throw new IllegalStateException("Unsupported method: " + methodName);
-            }
-        } else if (instance != null) {
-            staticAllowed = 0; // maybe static
-        } else {
-            staticAllowed = 1; // only static
-        }
-
-        if (type.isPrimitive()) {
-            type = type.box();
-        }
-
-        Op savepoint = mLastOp;
-        BaseType[] paramTypes;
-        BaseType.Method method;
-        try {
-            // Push all arguments and obtain their actual types.
-            paramTypes = new BaseType[args.length];
-            for (int i=0; i<args.length; i++) {
-                paramTypes[i] = addPushOp(null, args[i]);
-            }
-
-            if (specificParamTypes != null) {
-                // Allow any null types to be inferred from the actual types.
-                final BaseType[] original = specificParamTypes;
-                for (int i=0; i<specificParamTypes.length; i++) {
-                    if (specificParamTypes[i] == null) {
-                        if (i >= paramTypes.length) {
-                            break;
-                        }
-                        if (specificParamTypes == original) {
-                            specificParamTypes = original.clone();
-                        }
-                        specificParamTypes[i] = paramTypes[i];
-                    }
-                }
-            }
-
-            method = type.findMethod(methodName, paramTypes, inherit, staticAllowed,
-                                     specificReturnType, specificParamTypes);
-        } catch (Throwable e) {
-            rollback(savepoint);
-            throw e;
-        }
-
-        if (type.isHidden()) {
-            // Prefer calling a method normally instead of using a MethodHandle.
-            BaseType.Method preferred = method.tryNonHidden();
-            if (preferred != null) {
-                method = preferred;
-                type = method.enclosingType();
-            }
-        }
-
-        BaseType[] actualTypes = method.paramTypes();
-
-        // Convert the parameter types if necessary.
-        convert: {
-            int len = actualTypes.length;
-
-            if (!method.isVarargs() ||
-                // Also check if method is varargs but array can be passed as-is.
-                (len == paramTypes.length &&
-                 paramTypes[len - 1].canConvertTo(actualTypes[len - 1]) != Integer.MAX_VALUE))
-            {
-                if (len != 0) {
-                    check: {
-                        for (int i=0; i<len; i++) {
-                            if (!actualTypes[i].isAssignableFrom(paramTypes[i])) {
-                                break check;
-                            }
-                        }
-                        // Nothing to convert.
-                        break convert;
-                    }
-
-                    rollback(savepoint);
-
-                    for (int i=0; i<args.length; i++) {
-                        Object arg = args[i];
-                        adjustPushCount(arg, -1);
-                        addPushOp(actualTypes[i], arg);
-                    }
-                }
-            } else {
-                rollback(savepoint);
-
-                int firstLen = len - 1;
-                int i = 0;
-                for (; i < firstLen; i++) {
-                    Object arg = args[i];
-                    adjustPushCount(arg, -1);
-                    addPushOp(actualTypes[i], arg);
-                }
-
-                var vararg = doNew(actualTypes[firstLen], new Object[] {args.length - i}, null);
-
-                for (; i<args.length; i++) {
-                    Object arg = args[i];
-                    adjustPushCount(arg, -1);
-                    vararg.aset(i - firstLen, arg);
-                }
-
-                addPushOp(null, vararg);
-            }
-        }
-
-        int stackPop = actualTypes.length;
-        BaseType returnType = method.returnType();
-
-        if (!type.isHidden()) {
-            if (instance != null && !method.isStatic()) {
-                // Need to go back and push the instance before the arguments.
-                savepoint = pushInstanceAt(savepoint, instance);
-            }
-        } else {
-            ConstantVar mhVar;
-
-            if (instance != null) {
-                mhVar = instance.methodHandle(returnType, methodName, actualTypes);
-
-                BaseType[] invokeTypes;
-
-                if (method.isStatic()) {
-                    invokeTypes = actualTypes;
-                } else {
-                    // The object instance needs to be passed to. Update the types to reflect
-                    // this, and also go back and push the instance to the stack.
-                    invokeTypes = new BaseType[actualTypes.length + 1];
-                    System.arraycopy(actualTypes, 0, invokeTypes, 1, actualTypes.length);
-                    invokeTypes[0] = BaseType.from(Object.class);
-
-                    // Push the instance to the stack as the first argument.
-                    pushInstanceAt(savepoint, instance);
-                    stackPop++;
-                }
-
-                method = mhVar.type().inventMethod(0, returnType, "invoke", invokeTypes);
-            } else {
-                assert methodName == "<init>";
-                inherit = 0; // to select INVOKEVIRTUAL below
-                mhVar = new LocalVar(type).methodHandle(null, ".new", actualTypes);
-                BaseType instanceType = type.nonHiddenBase();
-                method = mhVar.type().inventMethod(0, instanceType, "invoke", actualTypes);
-                returnType = type;
-            }
-
-            // Need to go back and push the MethodHandle instance before the arguments.
-            savepoint = pushInstanceAt(savepoint, mhVar);
-        }
-
-        ConstantPool.C_Method methodRef;
-        if (inherit > 0 || type.isHidden()) {
-            methodRef = mConstants.addMethod(method);
-        } else {
-            methodRef = mConstants.addMethod(type, method);
-        }
-
-        final BytecodeOp invokeOp;
-        makeOp: {
-            byte op;
-            if (method.isStatic()) {
-                op = INVOKESTATIC;
-            } else {
-                stackPop++;
-
-                if (!methodRef.mClass.mType.isInterface()) {
-                    op = inherit == 0 ? INVOKEVIRTUAL : INVOKESPECIAL;
-                } else if (instance instanceof IfaceSuperVar) {
-                    op = INVOKESPECIAL;
-                } else {
-                    int nargs = stackPop;
-                    for (BaseType actualType : actualTypes) {
-                        int tc = actualType.typeCode();
-                        if (tc == T_DOUBLE || tc == T_LONG) {
-                            nargs++;
-                        }
-                    }
-                    invokeOp = new InvokeInterfaceOp(stackPop, methodRef, nargs);
-                    break makeOp;
-                }
-            }
-
-            invokeOp = new InvokeOp(op, stackPop, methodRef);
-        }
-
-        addOp(invokeOp);
-
-        if (returnType == null || returnType == VOID) {
-            return null;
-        }
-
-        return storeToNewVar(returnType);
+    LocalVar doInvoke(BaseType type, OwnedVar instance, String methodName, int inherit, Object[] args, BaseType specificReturnType, BaseType[] specificParamTypes) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Variable invoke(MethodHandle handle, Object... values) {
-        MethodType mtype = handle.type();
-
-        if (mtype.parameterCount() != values.length) {
-            throw new IllegalArgumentException
-                ("Wrong number of parameters (expecting " + mtype.parameterCount() + ')');
-        }
-
-        BaseType returnType = BaseType.from(mtype.returnType());
-
-        BaseType handleType = BaseType.from(MethodHandle.class);
-        var handleVar = new LocalVar(handleType);
-
-        if (mClassMaker.allowExactConstants()) {
-            handleVar.setExact(handle);
-        } else {
-            handleVar.set(handle);
-        }
-
-        addOp(new PushVarOp(handleVar));
-
-        // Push all arguments and obtain their actual types.
-        BaseType[] paramTypes = new BaseType[values.length];
-        for (int i=0; i<values.length; i++) {
-            paramTypes[i] = addPushOp(BaseType.from(mtype.parameterType(i)), values[i]);
-        }
-
-        ConstantPool.C_Method ref = mConstants.addMethod
-            (handleType.inventMethod(0, returnType, "invokeExact", paramTypes));
-
-        addOp(new InvokeOp(INVOKEVIRTUAL, 1 + paramTypes.length, ref));
-
-        if (returnType == VOID) {
-            return null;
-        }
-
-        return storeToNewVar(returnType);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Variable new_(Object objType, Object... values) {
-        return doNew(mClassMaker.typeFrom(objType), values, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private LocalVar doNew(BaseType type, Object[] values, BaseType[] specificParamTypes) {
@@ -1086,89 +470,82 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             if (values == null || values.length == 0) {
                 throw new IllegalArgumentException("At least one dimension is required");
             }
-
             int dims = type.dimensions();
-
             if (values.length > dims || dims > 255) {
                 throw new IllegalArgumentException("Too many dimensions");
             }
-
             for (Object size : values) {
                 addPushOp(INT, size);
             }
-
             if (values.length == 1) {
                 BaseType elementType = type.elementType();
-
                 if (elementType.isObject()) {
                     ConstantPool.C_Class constant = mConstants.addClass(elementType);
-
                     addOp(new BytecodeOp(ANEWARRAY, 0) {
+
                         @Override
                         void appendTo(TheMethodMaker m) {
-                            super.appendTo(m);
-                            m.appendShort(constant.mIndex);
+                            throw new UnsupportedOperationException("STUB: not implemented");
                         }
                     });
                 } else {
-                    byte atype = switch (elementType.typeCode()) {
-                        case T_BOOLEAN -> 4;
-                        case T_CHAR -> 5;
-                        case T_FLOAT -> 6;
-                        case T_DOUBLE -> 7;
-                        case T_BYTE -> 8;
-                        case T_SHORT -> 9;
-                        case T_INT -> 10;
-                        case T_LONG -> 11;
-                        default -> throw new IllegalArgumentException(elementType.name());
+                    byte atype = switch(elementType.typeCode()) {
+                        case T_BOOLEAN ->
+                            4;
+                        case T_CHAR ->
+                            5;
+                        case T_FLOAT ->
+                            6;
+                        case T_DOUBLE ->
+                            7;
+                        case T_BYTE ->
+                            8;
+                        case T_SHORT ->
+                            9;
+                        case T_INT ->
+                            10;
+                        case T_LONG ->
+                            11;
+                        default ->
+                            throw new IllegalArgumentException(elementType.name());
                     };
-
                     addOp(new BytecodeOp(NEWARRAY, 0) {
+
                         @Override
                         void appendTo(TheMethodMaker m) {
-                            super.appendTo(m);
-                            m.appendByte(atype);
+                            throw new UnsupportedOperationException("STUB: not implemented");
                         }
                     });
                 }
             } else {
                 ConstantPool.C_Class constant = mConstants.addClass(type);
-
                 addOp(new BytecodeOp(MULTIANEWARRAY, values.length - 1) {
+
                     @Override
                     void appendTo(TheMethodMaker m) {
-                        super.appendTo(m);
-                        m.appendShort(constant.mIndex);
-                        m.appendByte((byte) values.length);
+                        throw new UnsupportedOperationException("STUB: not implemented");
                     }
                 });
             }
         } else if (!type.isHidden()) {
             ConstantPool.C_Class constant = mConstants.addClass(type);
-
             addOp(new BytecodeOp(NEW, 0) {
+
                 @Override
                 void appendTo(TheMethodMaker m) {
-                    int newOffset = m.mCodeLen;
-                    super.appendTo(m);
-                    m.appendShort(constant.mIndex);
-                    m.stackPush(type, newOffset);
-                    m.appendByte(DUP);
-                    m.stackPush(type, newOffset);
+                    throw new UnsupportedOperationException("STUB: not implemented");
                 }
             });
-
             doInvoke(type, null, "<init>", -1, values, null, specificParamTypes);
         } else {
             return doInvoke(type, null, "<init>", -1, values, null, specificParamTypes);
         }
-
         return storeToNewVar(type);
     }
 
     @Override
     public Variable catch_(Label start, Label end, Object type) {
-        return catch_(startLab(start), target(end), type);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private Lab startLab(Label start) {
@@ -1186,7 +563,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         } else {
             catchType = mClassMaker.typeFrom(type);
         }
-
         return catch_(catchType, startLab, endLab, type);
     }
 
@@ -1196,123 +572,49 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private Variable catch_(BaseType catchType, Lab startLab, Lab endLab, Object type) {
         ConstantPool.C_Class catchClass = mConstants.addClass(catchType);
         int smCatchCode = SM_OBJECT | catchClass.mIndex << 8;
-
         // Generated catch class should "catch all" when given type is null. Granted, it's
         // always Throwable, but it matches what's generated for finally blocks.
         if (type == null) {
             catchClass = null;
         }
-
         var handlerLab = new HandlerLab(catchType, smCatchCode);
-
         // Insert an operation at the start of the handled block, to capture the set of defined
         // local variables during flow analysis.
         Op startOp = new Op() {
+
             @Override
-            void appendTo(TheMethodMaker m) { }
+            void appendTo(TheMethodMaker m) {
+                throw new UnsupportedOperationException("STUB: not implemented");
+            }
 
             @Override
             Op flow(Flow flow, Op prev) {
-                // The end label isn't reached normally, but it cannot be dropped. An address
-                // must be captured to build the exception table.
-                endLab.markVisited();
-
-                // Flow into the handler itself.
-                flow.run(handlerLab);
-
-                // Return the first operation in the handled block.
-                return mNext;
+                throw new UnsupportedOperationException("STUB: not implemented");
             }
         };
-
         Op next = startLab.mNext;
         startLab.mNext = startOp;
         startOp.mNext = next;
         if (next == null) {
             mLastOp = startOp;
         }
-
         handlerLab.here();
-
         var handler = new Handler(startLab, endLab, handlerLab, catchClass);
-
         if (mExceptionHandlers == null) {
             mExceptionHandlers = new ArrayList<>(4);
         }
-
         mExceptionHandlers.add(handler);
-
         return storeToNewVar(catchType);
     }
 
     @Override
     public Variable catch_(Label start, Label end, Object... types) {
-        if (types == null) {
-            return catch_(start, end, (Object) null);
-        }
-
-        if (types.length <= 1) {
-            if (types.length == 1) {
-                return catch_(start, end, types[0]);
-            }
-            throw new IllegalArgumentException("No catch types given");
-        }
-
-        var catchMap = new HashMap<BaseType, List<BaseType>>(types.length << 1);
-
-        for (Object type : types) {
-            if (type == null) {
-                return catch_(start, end, (Object) null);
-            }
-            BaseType t = mClassMaker.typeFrom(type);
-            if (!t.isObject()) {
-                throw new IllegalArgumentException(t.name());
-            }
-            catchMap.put(t, null);
-        }
-
-        Lab startLab = startLab(start);
-        Lab endLab = target(end);
-
-        if (catchMap.size() == 1) {
-            return catch_(catchMap.keySet().iterator().next(), startLab, endLab, types[0]);
-        }
-
-        BaseType commonCatchType = BaseType.commonCatchType(catchMap);
-
-        Variable exVar = catch_(commonCatchType, startLab, endLab, types[0]);
-
-        if (catchMap.size() > 1) {
-            // Modify the newly added handler to catch a specific type, and then add new
-            // handlers for each additional type.
-
-            Iterator<BaseType> catchTypes = catchMap.keySet().iterator();
-
-            Handler handler = mExceptionHandlers.get(mExceptionHandlers.size() - 1);
-            handler.mCatchClass = mConstants.addClass(catchTypes.next());
-
-            do {
-                handler = new Handler(handler, mConstants.addClass(catchTypes.next()));
-                mExceptionHandlers.add(handler);
-            } while (catchTypes.hasNext());
-        }
-
-        return exVar;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void catch_(Label start, Object type, Consumer<Variable> handler) {
-        Lab startLab = startLab(start);
-        Label cont = label();
-        goto_(cont);
-        Lab endLab = new Lab();
-        endLab.here();
-        Variable exVar = catch_(startLab, endLab, type);
-        try {
-            handler.accept(exVar);
-        } finally {
-            cont.here();
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static void adjustPushCount(Object value, int amt) {
@@ -1339,8 +641,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     }
 
     private static final class Handler implements ExceptionHandler {
+
         final Lab mStartLab, mEndLab;
+
         final HandlerLab mHandlerLab;
+
         ConstantPool.C_Class mCatchClass;
 
         Handler(Lab start, Lab end, HandlerLab handler, ConstantPool.C_Class catchClass) {
@@ -1365,143 +670,28 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public int startAddr() {
-            return mStartLab.mAddress;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public int endAddr() {
-            return mEndLab.mAddress;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public int handlerAddr() {
-            return mHandlerLab.mAddress;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public ConstantPool.C_Class catchClass() {
-            return mCatchClass;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     @Override
     public void finally_(Label start, Runnable handler) {
-        Lab startLab = target(start);
-        Lab endLab = new Lab();
-        addOp(endLab);
-
-        // Scan between the labels and gather all the labels which are in between. Any branch
-        // to one of these labels is considered to be inside the range, and so no finally
-        // handler needs to be generated for these. All other branches are considered to exit
-        // the range, and so they need a finally handler.
-
-        HashSet<Lab> inside = null;
-
-        for (Op op = startLab;;) {
-            op = op.mNext;
-            if (op == null) {
-                throw new IllegalStateException("Start is unpositioned");
-            }
-            if (op == endLab) {
-                break;
-            }
-            if (op instanceof Lab lab) {
-                if (inside == null) {
-                    inside = new HashSet<>();
-                }
-                inside.add(lab);
-            }
-        }
-
-        // Scan between the labels and gather/modify all the exits.
-
-        // Maps final targets to handler labels.
-        Map<Lab, Lab> exits = new LinkedHashMap<>();
-
-        // Is set when a return exit is found.
-        Lab retHandler = null;
-        LocalVar retVar = null;
-
-        boolean lastTransformed = false;
-        Lab veryEnd = null;
-
-        for (Op prev = startLab;;) {
-            Op op = prev.mNext;
-
-            if (op == endLab) {
-                break;
-            }
-
-            lastTransformed = true;
-
-            if (op instanceof BranchOp branchOp) {
-                branchOp.mTarget = finallyExit(inside, exits, branchOp.mTarget);
-            } else if (op instanceof SwitchOp switchOp) {
-                switchOp.finallyExits(this, inside, exits);
-            } else if (op instanceof ReturnOp retOp) {
-
-                if (retHandler == null) {
-                    retHandler = new Lab();
-                    if (retOp.op() != RETURN) {
-                        retVar = new LocalVar(mMethod.returnType());
-                    }
-                }
-
-                if (retVar != null) {
-                    // Store the result into a local variable before the return, which will be
-                    // replaced below.
-                    var storeOp = new StoreVarOp(retVar);
-                    prev.mNext = storeOp;
-                    prev = storeOp;
-                }
-
-                // Replace the return with a goto.
-                var gotoOp = new BranchOp(GOTO, 0, retHandler);
-                prev.mNext = gotoOp;
-                gotoOp.mNext = op.mNext;
-                op = gotoOp;
-            } else {
-                lastTransformed = false;
-            }
-
-            prev = op;
-        }
-
-        if (!lastTransformed) {
-            // Add a finally handler here, and then go past everything else.
-            handler.run();
-            veryEnd = new Lab();
-            goto_(veryEnd);
-        }
-
-        // Add the "catch all" exception handler.
-        {
-            var exVar = catch_(startLab, endLab, (Object) null);
-            handler.run();
-            exVar.throw_();
-        }
-
-        // Add finally handlers for each branch-based exit.
-        for (Map.Entry<Lab, Lab> e : exits.entrySet()) {
-            e.getValue().here();
-            handler.run();
-            goto_(e.getKey());
-        }
-
-        // Add a finally handler for any return exits.
-        if (retHandler != null) {
-            retHandler.here();
-            handler.run();
-            if (retVar == null) {
-                doReturn();
-            } else {
-                return_(retVar);
-            }
-        }
-
-        if (veryEnd != null) {
-            veryEnd.here();
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -1526,186 +716,32 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
     @Override
     public Variable concat(Object... values) {
-        if (values.length == 0) {
-            return var(String.class).set("");
-        }
-
-        if (values.length == 1) {
-            Object value = values[0];
-            String strValue;
-            if (value == null) {
-                strValue = "null";
-            } else if (value instanceof String) {
-                strValue = (String) value;
-            } else {
-                return var(String.class).invoke("valueOf", value);
-            }
-            return var(String.class).set(strValue);
-        }
-
-        // StringConcatFactory is limited to 200 slots, and variables of type double and longs
-        // use two slots.
-        if (values.length > 100) {
-            int numSlots = values.length;
-            for (Object value : values) {
-                if (value instanceof LocalVar var) {
-                    int tc = var.type().typeCode();
-                    if (tc == T_DOUBLE || tc == T_LONG) {
-                        numSlots++;
-                    }
-                }
-            }
-            if (numSlots > 200) {
-                long capacity = values.length * 8L;
-                while (capacity > Integer.MAX_VALUE) {
-                    capacity >>= 1;
-                }
-                var sb = new_(StringBuilder.class, (int) capacity);
-                for (Object value : values) {
-                    sb = sb.invoke("append", value);
-                }
-                return sb.invoke("toString");
-            }
-        }
-
-        char[] recipe = null;
-        List<ConstantPool.Constant> constants = null;
-        List<BaseType> valueTypes = new ArrayList<>(values.length);
-
-        for (int i=0; i<values.length; i++) {
-            Object value = values[i];
-
-            if (!(value instanceof Variable)) {
-                if (value instanceof Character) {
-                    char c = (Character) value;
-                    if (c > '\u0002' || c == '\u0000') {
-                        if (recipe == null) {
-                            recipe = new char[values.length];
-                            Arrays.fill(recipe, '\u0001');
-                        }
-                        recipe[i] = c;
-                        continue;
-                    }
-                }
-
-                ConstantPool.Constant c = mConstants.tryAddLoadableConstant(value);
-
-                if (c != null) {
-                    if (recipe == null) {
-                        recipe = new char[values.length];
-                        Arrays.fill(recipe, '\u0001');
-                    }
-                    recipe[i] = '\u0002';
-                    if (constants == null) {
-                        constants = new ArrayList<>();
-                    }
-                    constants.add(c);
-                    continue;
-                }
-            }
-
-            valueTypes.add(addPushOp(null, value));
-        }
-
-        ConstantPool.Constant[] bootArgs;
-        if (constants == null) {
-            if (recipe == null) {
-                bootArgs = new ConstantPool.Constant[0];
-            } else {
-                bootArgs = new ConstantPool.Constant[1];
-                bootArgs[0] = mConstants.addString(new String(recipe));
-            }
-        } else {
-            bootArgs = new ConstantPool.Constant[1 + constants.size()];
-            bootArgs[0] = mConstants.addString(new String(recipe));
-            for (int i=1; i<bootArgs.length; i++) {
-                bootArgs[i] = constants.get(i - 1);
-            }
-        }
-
-        BaseType strType = BaseType.from(String.class);
-
-        String bootName;
-        BaseType[] bootParams;
-
-        if (recipe == null) {
-            bootName = "makeConcat";
-            bootParams = new BaseType[3];
-        } else {
-            bootName = "makeConcatWithConstants";
-            bootParams = new BaseType[5];
-            bootParams[3] = strType;
-            bootParams[4] = BaseType.from(Object[].class);
-        }
-
-        bootParams[0] = BaseType.from(MethodHandles.Lookup.class);
-        bootParams[1] = strType;
-        bootParams[2] = BaseType.from(MethodType.class);
-
-        ConstantPool.C_Method ref = mConstants.addMethod
-            (BaseType.from(StringConcatFactory.class).inventMethod
-             (FLAG_STATIC, BaseType.from(CallSite.class), bootName, bootParams));
-
-        ConstantPool.C_MethodHandle bootstrapHandle =
-            mConstants.addMethodHandle(REF_invokeStatic, ref);
-
-        int bi = mClassMaker.addBootstrapMethod(bootstrapHandle, bootArgs);
-        String desc = BaseType.makeDescriptor(strType, valueTypes);
-        ConstantPool.C_Dynamic dynamic = mConstants.addInvokeDynamic(bi, bootName, desc);
-
-        addOp(new InvokeDynamicOp(valueTypes.size(), dynamic, strType));
-
-        return storeToNewVar(strType);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Field access(VarHandle handle, Object... values) {
-        List<Class<?>> coordTypes = handle.coordinateTypes();
-
-        if (coordTypes.size() != values.length) {
-            throw new IllegalArgumentException
-                ("Wrong number of coordinates (expecting " + coordTypes.size() + ')');
-        }
-
-        BaseType[] coordinateTypes;
-        {
-            coordinateTypes = new BaseType[coordTypes.size()];
-            int i = 0;
-            for (Class<?> clazz : coordTypes) {
-                coordinateTypes[i++] = BaseType.from(clazz);
-            }
-        }
-
-        BaseType handleType = BaseType.from(VarHandle.class);
-        var handleVar = new LocalVar(handleType);
-
-        if (mClassMaker.allowExactConstants()) {
-            handleVar.setExact(handle);
-        } else {
-            handleVar.set(handle);
-        }
-
-        return new HandleVar(handleVar, BaseType.from(handle.varType()), coordinateTypes, values);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public void nop() {
-        addBytecodeOp(NOP, 0);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public ClassMaker addInnerClass(String className) {
-        return mClassMaker.addInnerClass(className, mMethod);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
-    public ClassMaker addExplicitInnerClass(String fullName, String className)  {
-        return mClassMaker.addExplicitInnerClass(fullName, className, mMethod);
+    public ClassMaker addExplicitInnerClass(String fullName, String className) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public MethodHandle finish() {
-        throw new IllegalStateException("Not a standalone method");
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -1728,22 +764,17 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             LocalVar top = stackTop();
             slot = top.mSlot + top.slotWidth();
         }
-
         LocalVar top;
         if (newOffset < 0) {
             top = new LocalVar(type);
         } else {
             top = new NewVar(type, newOffset);
         }
-
         top.mSlot = slot;
-
         if (mStackSize >= mStack.length) {
             mStack = Arrays.copyOf(mStack, mStack.length << 1);
         }
-
         mStack[mStackSize++] = top;
-
         int max = slot + top.slotWidth();
         if (max > mMaxStackSlot) {
             mMaxStackSlot = max;
@@ -1754,11 +785,12 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Remove the top stack entry.
      */
     private void stackPop() {
-        byte op = switch (stackTop().mType.typeCode()) {
-            default -> POP;
-            case T_LONG, T_DOUBLE -> POP2;
+        byte op = switch(stackTop().mType.typeCode()) {
+            default ->
+                POP;
+            case T_LONG, T_DOUBLE ->
+                POP2;
         };
-
         appendOp(op, 1);
     }
 
@@ -1847,7 +879,8 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      */
     private void pushConstant(float value, BaseType type) {
         byte op;
-        if (Float.compare(value, 0.0f) == 0) { // account for -0.0 constant
+        if (Float.compare(value, 0.0f) == 0) {
+            // account for -0.0 constant
             op = FCONST_0;
         } else if (value == 1) {
             op = FCONST_1;
@@ -1867,7 +900,8 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private void pushConstant(double value, BaseType type) {
         doAppend: {
             byte op;
-            if (Double.compare(value, 0.0) == 0) { // account for -0.0 constant
+            if (Double.compare(value, 0.0) == 0) {
+                // account for -0.0 constant
                 op = DCONST_0;
             } else if (value == 1) {
                 op = DCONST_1;
@@ -1886,7 +920,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      */
     private void pushConstant(ConstantPool.Constant constant, BaseType type) {
         int index = constant.mIndex;
-
         if (index < 256) {
             appendByte(LDC);
             appendByte(index);
@@ -1894,7 +927,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             appendByte(LDC_W);
             appendShort(index);
         }
-
         stackPush(type);
     }
 
@@ -1903,53 +935,51 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      */
     private void pushVar(LocalVar var) {
         int slot = var.mSlot;
-
         if (slot < 0) {
             // Must be a local variable with a slot assigned by flow analysis.
             throw new AssertionError();
         }
-
         doPush: {
             byte op;
             tiny: {
-                switch (var.mType.stackMapCode()) {
-                default:
-                    throw finishFail("Unsupported variable type: " + var.mType.name());
-                case SM_INT:
-                    if (slot <= 3) {
-                        op = ILOAD_0;
-                        break tiny;
-                    }
-                    op = ILOAD;
-                    break;
-                case SM_FLOAT:
-                    if (slot <= 3) {
-                        op = FLOAD_0;
-                        break tiny;
-                    }
-                    op = FLOAD;
-                    break;
-                case SM_DOUBLE:
-                    if (slot <= 3) {
-                        op = DLOAD_0;
-                        break tiny;
-                    }
-                    op = DLOAD;
-                    break;
-                case SM_LONG:
-                    if (slot <= 3) {
-                        op = LLOAD_0;
-                        break tiny;
-                    }
-                    op = LLOAD;
-                    break;
-                case SM_OBJECT:
-                    if (slot <= 3) {
-                        op = ALOAD_0;
-                        break tiny;
-                    }
-                    op = ALOAD;
-                    break;
+                switch(var.mType.stackMapCode()) {
+                    default:
+                        throw finishFail("Unsupported variable type: " + var.mType.name());
+                    case SM_INT:
+                        if (slot <= 3) {
+                            op = ILOAD_0;
+                            break tiny;
+                        }
+                        op = ILOAD;
+                        break;
+                    case SM_FLOAT:
+                        if (slot <= 3) {
+                            op = FLOAD_0;
+                            break tiny;
+                        }
+                        op = FLOAD;
+                        break;
+                    case SM_DOUBLE:
+                        if (slot <= 3) {
+                            op = DLOAD_0;
+                            break tiny;
+                        }
+                        op = DLOAD;
+                        break;
+                    case SM_LONG:
+                        if (slot <= 3) {
+                            op = LLOAD_0;
+                            break tiny;
+                        }
+                        op = LLOAD;
+                        break;
+                    case SM_OBJECT:
+                        if (slot <= 3) {
+                            op = ALOAD_0;
+                            break tiny;
+                        }
+                        op = ALOAD;
+                        break;
                 }
                 if (slot < 256) {
                     appendByte(op);
@@ -1961,10 +991,8 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                 }
                 break doPush;
             }
-
             appendByte(op + slot);
         }
-
         stackPush(var.mType);
     }
 
@@ -1975,12 +1003,10 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         if (code <= 0) {
             return;
         }
-
         if (code < 7) {
             convertPrimitive(to, code);
             return;
         }
-
         if (code < 14) {
             code -= 7;
             BaseType primTo = convertPrimitive(to, code);
@@ -1991,43 +1017,39 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             box(primTo);
             return;
         }
-
         if (code < 21) {
             // See doAddConversionOp.
             throw new AssertionError();
         }
-
         if (code < 28) {
             unbox(from);
             convertPrimitive(to, code - 21);
             return;
         }
-
         throw new AssertionError();
     }
 
     private BaseType convertPrimitive(BaseType to, int code) {
-        switch (code) {
-        default:
-            return to.unbox();
-        case 3:
-            appendOp(I2L, 1);
-            to = LONG;
-            break;
-        case 4:
-            appendOp(I2F, 1);
-            to = FLOAT;
-            break;
-        case 5:
-            appendOp(I2D, 1);
-            to = DOUBLE;
-            break;
-        case 6:
-            appendOp(F2D, 1);
-            to = DOUBLE;
-            break;
+        switch(code) {
+            default:
+                return to.unbox();
+            case 3:
+                appendOp(I2L, 1);
+                to = LONG;
+                break;
+            case 4:
+                appendOp(I2F, 1);
+                to = FLOAT;
+                break;
+            case 5:
+                appendOp(I2D, 1);
+                to = DOUBLE;
+                break;
+            case 6:
+                appendOp(F2D, 1);
+                to = DOUBLE;
+                break;
         }
-
         stackPush(to);
         return to;
     }
@@ -2037,8 +1059,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      */
     private void box(BaseType primType) {
         BaseType objType = primType.box();
-        BaseType.Method method = objType.findMethod
-            ("valueOf", new BaseType[] {primType}, -1, 1, null, null);
+        BaseType.Method method = objType.findMethod("valueOf", new BaseType[] { primType }, -1, 1, null, null);
         appendOp(INVOKESTATIC, 1);
         appendShort(mConstants.addMethod(method).mIndex);
         stackPush(objType);
@@ -2050,8 +1071,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      */
     private void unbox(BaseType objType) {
         BaseType primType = objType.unbox();
-        BaseType.Method method = objType.findMethod
-            (primType.name() + "Value", new BaseType[0], -1, -1, null, null);
+        BaseType.Method method = objType.findMethod(primType.name() + "Value", new BaseType[0], -1, -1, null, null);
         appendOp(INVOKEVIRTUAL, 1);
         appendShort(mConstants.addMethod(method).mIndex);
         stackPush(primType);
@@ -2062,49 +1082,47 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      */
     private void storeVar(LocalVar var) {
         int slot = var.mSlot;
-
         byte op;
         tiny: {
-            switch (var.mType.stackMapCode()) {
-            default:
-                throw finishFail("Unsupported variable type: " + var.mType.name());
-            case SM_INT:
-                if (slot <= 3) {
-                    op = ISTORE_0;
-                    break tiny;
-                }
-                op = ISTORE;
-                break;
-            case SM_FLOAT:
-                if (slot <= 3) {
-                    op = FSTORE_0;
-                    break tiny;
-                }
-                op = FSTORE;
-                break;
-            case SM_DOUBLE:
-                if (slot <= 3) {
-                    op = DSTORE_0;
-                    break tiny;
-                }
-                op = DSTORE;
-                break;
-            case SM_LONG:
-                if (slot <= 3) {
-                    op = LSTORE_0;
-                    break tiny;
-                }
-                op = LSTORE;
-                break;
-            case SM_OBJECT:
-                if (slot <= 3) {
-                    op = ASTORE_0;
-                    break tiny;
-                }
-                op = ASTORE;
-                break;
+            switch(var.mType.stackMapCode()) {
+                default:
+                    throw finishFail("Unsupported variable type: " + var.mType.name());
+                case SM_INT:
+                    if (slot <= 3) {
+                        op = ISTORE_0;
+                        break tiny;
+                    }
+                    op = ISTORE;
+                    break;
+                case SM_FLOAT:
+                    if (slot <= 3) {
+                        op = FSTORE_0;
+                        break tiny;
+                    }
+                    op = FSTORE;
+                    break;
+                case SM_DOUBLE:
+                    if (slot <= 3) {
+                        op = DSTORE_0;
+                        break tiny;
+                    }
+                    op = DSTORE;
+                    break;
+                case SM_LONG:
+                    if (slot <= 3) {
+                        op = LSTORE_0;
+                        break tiny;
+                    }
+                    op = LSTORE;
+                    break;
+                case SM_OBJECT:
+                    if (slot <= 3) {
+                        op = ASTORE_0;
+                        break tiny;
+                    }
+                    op = ASTORE;
+                    break;
             }
-
             if (slot < 256) {
                 appendOp(op, 1);
                 appendByte(slot);
@@ -2113,10 +1131,8 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                 appendByte(op);
                 appendShort(slot);
             }
-
             return;
         }
-
         appendOp((byte) (op + slot), 1);
     }
 
@@ -2125,7 +1141,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      */
     private void appendOp(byte op, int stackPop) {
         appendByte(op);
-
         if (stackPop > 0) {
             int newSize = mStackSize - stackPop;
             if (newSize < 0) {
@@ -2295,9 +1310,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             }
             throw new IllegalStateException("Unknown variable");
         }
-
         BaseType constantType;
-
         if (value == null) {
             if (type != null && type.isPrimitive()) {
                 throw new IllegalStateException("Cannot store null into primitive variable");
@@ -2306,8 +1319,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         } else if (value instanceof String str) {
             int utflen = BytesOut.checkUTF(str);
             if (utflen > 0) {
-                throw new IllegalArgumentException
-                    ("String constant is too large: " + utflen + " bytes");
+                throw new IllegalArgumentException("String constant is too large: " + utflen + " bytes");
             }
             constantType = BaseType.from(String.class);
         } else if (value instanceof Class clazz) {
@@ -2321,254 +1333,254 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                 constantType = INT;
                 if (type != null) {
                     int v = (Integer) value;
-                    switch (type.unboxTypeCode()) {
-                    case T_BYTE:
-                        if (((byte) v) == v) {
-                            value = (byte) v;
-                            constantType = BYTE;
-                        }
-                        break;
-                    case T_SHORT:
-                        if (((short) v) == v) {
-                            value = (short) v;
-                            constantType = SHORT;
-                        }
-                        break;
-                    case T_FLOAT:
-                        float fv = (float) v;
-                        if ((int) fv == v && v != Integer.MAX_VALUE) {
-                            value = fv;
-                            constantType = FLOAT;
-                        }
-                        break;
-                    case T_DOUBLE:
-                        value = (double) v;
-                        constantType = DOUBLE;
-                        break;
-                    case T_LONG:
-                        value = (long) v;
-                        constantType = LONG;
-                        break;
-                    case T_CHAR:
-                        char cv = (char) v;
-                        if ((int) cv == v) {
-                            value = cv;
-                            constantType = CHAR;
-                        }
-                        break;
+                    switch(type.unboxTypeCode()) {
+                        case T_BYTE:
+                            if (((byte) v) == v) {
+                                value = (byte) v;
+                                constantType = BYTE;
+                            }
+                            break;
+                        case T_SHORT:
+                            if (((short) v) == v) {
+                                value = (short) v;
+                                constantType = SHORT;
+                            }
+                            break;
+                        case T_FLOAT:
+                            float fv = (float) v;
+                            if ((int) fv == v && v != Integer.MAX_VALUE) {
+                                value = fv;
+                                constantType = FLOAT;
+                            }
+                            break;
+                        case T_DOUBLE:
+                            value = (double) v;
+                            constantType = DOUBLE;
+                            break;
+                        case T_LONG:
+                            value = (long) v;
+                            constantType = LONG;
+                            break;
+                        case T_CHAR:
+                            char cv = (char) v;
+                            if ((int) cv == v) {
+                                value = cv;
+                                constantType = CHAR;
+                            }
+                            break;
                     }
                 }
             } else if (value instanceof Long) {
                 constantType = LONG;
                 if (type != null) {
                     long v = (Long) value;
-                    switch (type.unboxTypeCode()) {
-                    case T_BYTE:
-                        byte bv = (byte) v;
-                        if ((long) bv == v) {
-                            value = bv;
-                            constantType = BYTE;
-                        }
-                        break;
-                    case T_SHORT:
-                        short sv = (short) v;
-                        if ((long) sv == v) {
-                            value = sv;
-                            constantType = SHORT;
-                        }
-                        break;
-                    case T_INT:
-                        int iv = (int) v;
-                        if ((long) iv == v) {
-                            value = iv;
-                            constantType = INT;
-                        }
-                        break;
-                    case T_FLOAT:
-                        float fv = (float) v;
-                        if ((long) fv == v && v != Long.MAX_VALUE) {
-                            value = fv;
-                            constantType = FLOAT;
-                        }
-                        break;
-                    case T_DOUBLE:
-                        double dv = (double) v;
-                        if ((long) dv == v && v != Long.MAX_VALUE) {
-                            value = dv;
-                            constantType = DOUBLE;
-                        }
-                        break;
-                    case T_CHAR:
-                        char cv = (char) v;
-                        if ((long) cv == v) {
-                            value = cv;
-                            constantType = CHAR;
-                        }
-                        break;
+                    switch(type.unboxTypeCode()) {
+                        case T_BYTE:
+                            byte bv = (byte) v;
+                            if ((long) bv == v) {
+                                value = bv;
+                                constantType = BYTE;
+                            }
+                            break;
+                        case T_SHORT:
+                            short sv = (short) v;
+                            if ((long) sv == v) {
+                                value = sv;
+                                constantType = SHORT;
+                            }
+                            break;
+                        case T_INT:
+                            int iv = (int) v;
+                            if ((long) iv == v) {
+                                value = iv;
+                                constantType = INT;
+                            }
+                            break;
+                        case T_FLOAT:
+                            float fv = (float) v;
+                            if ((long) fv == v && v != Long.MAX_VALUE) {
+                                value = fv;
+                                constantType = FLOAT;
+                            }
+                            break;
+                        case T_DOUBLE:
+                            double dv = (double) v;
+                            if ((long) dv == v && v != Long.MAX_VALUE) {
+                                value = dv;
+                                constantType = DOUBLE;
+                            }
+                            break;
+                        case T_CHAR:
+                            char cv = (char) v;
+                            if ((long) cv == v) {
+                                value = cv;
+                                constantType = CHAR;
+                            }
+                            break;
                     }
                 }
             } else if (value instanceof Float) {
                 constantType = FLOAT;
                 if (type != null) {
                     float v = (Float) value;
-                    switch (type.unboxTypeCode()) {
-                    case T_BYTE:
-                        byte bv = (byte) v;
-                        if ((float) bv == v) {
-                            value = bv;
-                            constantType = BYTE;
-                        }
-                        break;
-                    case T_SHORT:
-                        short sv = (short) v;
-                        if ((float) sv == v) {
-                            value = sv;
-                            constantType = SHORT;
-                        }
-                        break;
-                    case T_INT:
-                        int iv = (int) v;
-                        if ((float) iv == v && v != 0x1p31f) {
-                            value = iv;
-                            constantType = INT;
-                        }
-                        break;
-                    case T_LONG:
-                        long lv = (long) v;
-                        if ((float) lv == v && v != 0x1p63f) {
-                            value = lv;
-                            constantType = LONG;
-                        }
-                        break;
-                    case T_DOUBLE:
-                        value = (double) v;
-                        constantType = DOUBLE;
-                        break;
-                    case T_CHAR:
-                        char cv = (char) v;
-                        if ((float) cv == v) {
-                            value = cv;
-                            constantType = CHAR;
-                        }
-                        break;
+                    switch(type.unboxTypeCode()) {
+                        case T_BYTE:
+                            byte bv = (byte) v;
+                            if ((float) bv == v) {
+                                value = bv;
+                                constantType = BYTE;
+                            }
+                            break;
+                        case T_SHORT:
+                            short sv = (short) v;
+                            if ((float) sv == v) {
+                                value = sv;
+                                constantType = SHORT;
+                            }
+                            break;
+                        case T_INT:
+                            int iv = (int) v;
+                            if ((float) iv == v && v != 0x1p31f) {
+                                value = iv;
+                                constantType = INT;
+                            }
+                            break;
+                        case T_LONG:
+                            long lv = (long) v;
+                            if ((float) lv == v && v != 0x1p63f) {
+                                value = lv;
+                                constantType = LONG;
+                            }
+                            break;
+                        case T_DOUBLE:
+                            value = (double) v;
+                            constantType = DOUBLE;
+                            break;
+                        case T_CHAR:
+                            char cv = (char) v;
+                            if ((float) cv == v) {
+                                value = cv;
+                                constantType = CHAR;
+                            }
+                            break;
                     }
                 }
             } else if (value instanceof Double) {
                 constantType = DOUBLE;
                 if (type != null) {
                     double v = (Double) value;
-                    switch (type.unboxTypeCode()) {
-                    case T_BYTE:
-                        byte bv = (byte) v;
-                        if ((double) bv == v) {
-                            value = bv;
-                            constantType = BYTE;
-                        }
-                        break;
-                    case T_SHORT:
-                        short sv = (short) v;
-                        if ((double) sv == v) {
-                            value = sv;
-                            constantType = SHORT;
-                        }
-                        break;
-                    case T_INT:
-                        int iv = (int) v;
-                        if ((double) iv == v) {
-                            value = iv;
-                            constantType = INT;
-                        }
-                        break;
-                    case T_FLOAT:
-                        float fv = (float) v;
-                        if (Double.doubleToRawLongBits(fv) == Double.doubleToRawLongBits(v)) {
-                            value = fv;
-                            constantType = FLOAT;
-                        }
-                        break;
-                    case T_LONG:
-                        long lv = (long) v;
-                        if ((double) lv == v && v != 0x1p63) {
-                            value = lv;
-                            constantType = LONG;
-                        }
-                        break;
-                    case T_CHAR:
-                        char cv = (char) v;
-                        if ((double) cv == v) {
-                            value = cv;
-                            constantType = CHAR;
-                        }
-                        break;
+                    switch(type.unboxTypeCode()) {
+                        case T_BYTE:
+                            byte bv = (byte) v;
+                            if ((double) bv == v) {
+                                value = bv;
+                                constantType = BYTE;
+                            }
+                            break;
+                        case T_SHORT:
+                            short sv = (short) v;
+                            if ((double) sv == v) {
+                                value = sv;
+                                constantType = SHORT;
+                            }
+                            break;
+                        case T_INT:
+                            int iv = (int) v;
+                            if ((double) iv == v) {
+                                value = iv;
+                                constantType = INT;
+                            }
+                            break;
+                        case T_FLOAT:
+                            float fv = (float) v;
+                            if (Double.doubleToRawLongBits(fv) == Double.doubleToRawLongBits(v)) {
+                                value = fv;
+                                constantType = FLOAT;
+                            }
+                            break;
+                        case T_LONG:
+                            long lv = (long) v;
+                            if ((double) lv == v && v != 0x1p63) {
+                                value = lv;
+                                constantType = LONG;
+                            }
+                            break;
+                        case T_CHAR:
+                            char cv = (char) v;
+                            if ((double) cv == v) {
+                                value = cv;
+                                constantType = CHAR;
+                            }
+                            break;
                     }
                 }
             } else if (value instanceof Byte) {
                 constantType = BYTE;
                 if (type != null) {
                     byte v = (Byte) value;
-                    switch (type.unboxTypeCode()) {
-                    case T_SHORT:
-                        value = (short) v;
-                        constantType = SHORT;
-                        break;
-                    case T_INT:
-                        value = (int) v;
-                        constantType = INT;
-                        break;
-                    case T_FLOAT:
-                        value = (float) v;
-                        constantType = FLOAT;
-                        break;
-                    case T_LONG:
-                        value = (long) v;
-                        constantType = LONG;
-                        break;
-                    case T_DOUBLE:
-                        value = (double) v;
-                        constantType = DOUBLE;
-                        break;
-                    case T_CHAR:
-                        if (v >= 0) {
-                            value = (char) v;
-                            constantType = CHAR;
-                        }
-                        break;
+                    switch(type.unboxTypeCode()) {
+                        case T_SHORT:
+                            value = (short) v;
+                            constantType = SHORT;
+                            break;
+                        case T_INT:
+                            value = (int) v;
+                            constantType = INT;
+                            break;
+                        case T_FLOAT:
+                            value = (float) v;
+                            constantType = FLOAT;
+                            break;
+                        case T_LONG:
+                            value = (long) v;
+                            constantType = LONG;
+                            break;
+                        case T_DOUBLE:
+                            value = (double) v;
+                            constantType = DOUBLE;
+                            break;
+                        case T_CHAR:
+                            if (v >= 0) {
+                                value = (char) v;
+                                constantType = CHAR;
+                            }
+                            break;
                     }
                 }
             } else if (value instanceof Short) {
                 constantType = SHORT;
                 if (type != null) {
                     short v = (Short) value;
-                    switch (type.unboxTypeCode()) {
-                    case T_BYTE:
-                        byte bv = (byte) v;
-                        if ((short) bv == v) {
-                            value = bv;
-                            constantType = BYTE;
-                        }
-                        break;
-                    case T_INT:
-                        value = (int) v;
-                        constantType = INT;
-                        break;
-                    case T_FLOAT:
-                        value = (float) v;
-                        constantType = FLOAT;
-                        break;
-                    case T_LONG:
-                        value = (long) v;
-                        constantType = LONG;
-                        break;
-                    case T_DOUBLE:
-                        value = (double) v;
-                        constantType = DOUBLE;
-                        break;
-                    case T_CHAR:
-                        if (v >= 0) {
-                            value = (char) v;
-                            constantType = CHAR;
-                        }
-                        break;
+                    switch(type.unboxTypeCode()) {
+                        case T_BYTE:
+                            byte bv = (byte) v;
+                            if ((short) bv == v) {
+                                value = bv;
+                                constantType = BYTE;
+                            }
+                            break;
+                        case T_INT:
+                            value = (int) v;
+                            constantType = INT;
+                            break;
+                        case T_FLOAT:
+                            value = (float) v;
+                            constantType = FLOAT;
+                            break;
+                        case T_LONG:
+                            value = (long) v;
+                            constantType = LONG;
+                            break;
+                        case T_DOUBLE:
+                            value = (double) v;
+                            constantType = DOUBLE;
+                            break;
+                        case T_CHAR:
+                            if (v >= 0) {
+                                value = (char) v;
+                                constantType = CHAR;
+                            }
+                            break;
                     }
                 }
             } else {
@@ -2586,35 +1598,35 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             constantType = CHAR;
             if (type != null) {
                 char v = (Character) value;
-                switch (type.unboxTypeCode()) {
-                case T_BYTE:
-                    if (v < 128) {
-                        value = (byte) v;
-                        constantType = BYTE;
-                    }
-                    break;
-                case T_SHORT:
-                    if (v < 32768) {
-                        value = (short) v;
-                        constantType = SHORT;
-                    }
-                    break;
-                case T_INT:
-                    value = (int) v;
-                    constantType = INT;
-                    break;
-                case T_FLOAT:
-                    value = (float) v;
-                    constantType = FLOAT;
-                    break;
-                case T_LONG:
-                    value = (long) v;
-                    constantType = LONG;
-                    break;
-                case T_DOUBLE:
-                    value = (double) v;
-                    constantType = DOUBLE;
-                    break;
+                switch(type.unboxTypeCode()) {
+                    case T_BYTE:
+                        if (v < 128) {
+                            value = (byte) v;
+                            constantType = BYTE;
+                        }
+                        break;
+                    case T_SHORT:
+                        if (v < 32768) {
+                            value = (short) v;
+                            constantType = SHORT;
+                        }
+                        break;
+                    case T_INT:
+                        value = (int) v;
+                        constantType = INT;
+                        break;
+                    case T_FLOAT:
+                        value = (float) v;
+                        constantType = FLOAT;
+                        break;
+                    case T_LONG:
+                        value = (long) v;
+                        constantType = LONG;
+                        break;
+                    case T_DOUBLE:
+                        value = (double) v;
+                        constantType = DOUBLE;
+                        break;
                 }
             }
         } else if (value instanceof BaseType actualType) {
@@ -2654,9 +1666,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                 throw unsupportedConstant(value);
             }
         }
-
         addOp(new BasicConstantOp(value, constantType));
-
         return addConversionOp(constantType, type);
     }
 
@@ -2676,26 +1686,22 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
     private void doAddConversionOp(BaseType from, BaseType to, int code) {
         if (code == Integer.MAX_VALUE) {
-            throw new IllegalStateException
-                ("Automatic conversion disallowed: " + from.name() + " to " + to.name());
+            throw new IllegalStateException("Automatic conversion disallowed: " + from.name() + " to " + to.name());
         }
-
         if (code == 0) {
             return;
         }
-
         if (code < 14 || code >= 21) {
             addOp(new Op() {
+
                 @Override
                 void appendTo(TheMethodMaker m) {
-                    m.convert(from, to, code);
+                    throw new UnsupportedOperationException("STUB: not implemented");
                 }
             });
             return;
         }
-
         // Rebox without throwing NPE. Code is in the range 14..20.
-
         LocalVar fromVar;
         if (mLastOp instanceof PushVarOp op) {
             fromVar = op.mVar;
@@ -2704,7 +1710,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             addOp(new StoreVarOp(fromVar));
             fromVar.push();
         }
-
         Lab nonNull = new Lab();
         addBranchOp(IFNONNULL, 1, nonNull);
         var toVar = new LocalVar(to);
@@ -2725,39 +1730,23 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Adds a constant using the ConstantsRegistry.
      */
     private ConstantPool.C_Dynamic addExactConstant(BaseType type, Object value) {
-        Set<BaseType.Method> bootstraps = BaseType.from(ConstantsRegistry.class).findMethods
-            ("find",
-             new BaseType[] {
-                 BaseType.from(MethodHandles.Lookup.class), BaseType.from(String.class),
-                 BaseType.from(Class.class), INT
-             },
-             0, 1, null, null);
-
+        Set<BaseType.Method> bootstraps = BaseType.from(ConstantsRegistry.class).findMethods("find", new BaseType[] { BaseType.from(MethodHandles.Lookup.class), BaseType.from(String.class), BaseType.from(Class.class), INT }, 0, 1, null, null);
         if (bootstraps.size() != 1) {
             throw new AssertionError();
         }
-
         ConstantPool.C_Method ref = mConstants.addMethod(bootstraps.iterator().next());
         ConstantPool.C_MethodHandle bootHandle = mConstants.addMethodHandle(REF_invokeStatic, ref);
-
         // Class initialization only runs once, and so constants can be safely removed once
         // they are found. For this reason, the slots cannot be shared.
         boolean shared = !"<clinit>".equals(name());
-
         int slot = mClassMaker.addExactConstant(value, shared);
-
         if (!shared) {
             // Flip the bit to indicate that the constant can be removed once found. See the
             // clinit comment above.
             slot |= (1 << 31);
         }
-
-        ConstantPool.Constant[] bootArgs = {
-            addLoadableConstant(INT, slot)
-        };
-
+        ConstantPool.Constant[] bootArgs = { addLoadableConstant(INT, slot) };
         int bi = mClassMaker.addBootstrapMethod(bootHandle, bootArgs);
-
         return mConstants.addDynamicConstant(bi, "_", type);
     }
 
@@ -2774,101 +1763,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * @param type expected constant type; can pass null to derive from the arg itself
      */
     ConstantPool.Constant addLoadableConstant(BaseType type, Object value) {
-        ConstantPool.Constant c = mConstants.tryAddLoadableConstant(value);
-        if (c != null) {
-            return c;
-        }
-
-        // Pass as a dynamic constant. First, try to use the ConstantBootstraps class.
-
-        final BaseType classType = BaseType.from(Class.class);
-
-        special: {
-            final String method, name;
-            final BaseType retType, paramType;
-
-            if (value == null) {
-                method = "nullConstant";
-                name = method; // unused
-                retType = paramType = BaseType.from(Object.class);
-            } else {
-                prim: {
-                    if (value instanceof BaseType) {
-                        type = (BaseType) value;
-                        if (!type.isPrimitive()) {
-                            // Not expected. Should have been handled by tryAddLoadableConstant.
-                            break special;
-                        }
-                    } else if (value instanceof Class clazz) {
-                        if (!clazz.isPrimitive()) {
-                            // Not expected. Should have been handled by tryAddLoadableConstant.
-                            break special;
-                        }
-                        type = BaseType.from(clazz);
-                    } else if (value instanceof Enum e) {
-                        method = "enumConstant";
-                        name = e.name();
-                        retType = BaseType.from(Enum.class);
-                        paramType = BaseType.from(value.getClass());
-                        break prim;
-                    } else {
-                        break special;
-                    }
-                    method = "primitiveClass";
-                    name = type.descriptor();
-                    retType = paramType = classType;
-                }
-            }
-
-            BaseType[] bootParams = {
-                BaseType.from(MethodHandles.Lookup.class), BaseType.from(String.class), classType
-            };
-
-            ConstantPool.C_Method ref = mConstants.addMethod
-                (BaseType.from(ConstantBootstraps.class).inventMethod
-                 (FLAG_STATIC, retType, method, bootParams));
-
-            ConstantPool.C_MethodHandle bootHandle =
-                mConstants.addMethodHandle(REF_invokeStatic, ref);
-
-            return mConstants.addDynamicConstant
-                (mClassMaker.addBootstrapMethod(bootHandle, new ConstantPool.Constant[0]),
-                 name, paramType);
-        }
-
-        if (value instanceof Variable) {
-            if (value instanceof ConstantVar cv) {
-                return cv.obtain(this);
-            }
-            throw unsupportedConstant(value);
-        }
-
-        // If the value is Constable, toConstantVar might still work, but the resulting
-        // ConstantDesc might throw some state away. VarHandle and MethodHandle are Constable,
-        // but the Lookup object is lost. For this reason, always pass the value as an exact
-        // constant if allowed. If for some reason the "lossy" behavior is desired, the
-        // application must provide a ConstantDesc instead of a Constable.
-
-        if (!mClassMaker.allowExactConstants() || ConstableSupport.isConstantDesc(value)) {
-            ConstantVar cv = ConstableSupport.toConstantVar(this, value);
-            if (cv != null) {
-                return cv.mConstant;
-            }
-            if (!mClassMaker.allowExactConstants()) {
-                throw unsupportedConstant(value);
-            }
-        }
-
-        if (type == null) {
-            type = BaseType.from(value.getClass());
-        }
-
-        return addExactConstant(type, value);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static IllegalArgumentException unsupportedConstant(Object value) {
-        return new IllegalArgumentException
-            ("Unsupported constant type: " + (value == null ? "null" : value.getClass()));
+        return new IllegalArgumentException("Unsupported constant type: " + (value == null ? "null" : value.getClass()));
     }
 
     /**
@@ -2897,57 +1796,48 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private LocalVar addMathOp(String name, byte op, OwnedVar var, Object value) {
         final BaseType varType = var.type();
         final BaseType primType = varType.unbox();
-
         if (primType == null) {
             throw new IllegalStateException("Cannot '" + name + "' against a non-numeric type");
         }
-
         if (op != INEG && value == null) {
             throw new IllegalArgumentException("Cannot '" + name + "' against null");
         }
-
         byte castOp = 0;
-        switch (primType.typeCode()) {
-        case T_BYTE:
-            castOp = I2B;
-            break;
-        case T_CHAR:
-            castOp = I2C;
-            break;
-        case T_SHORT:
-            castOp = I2S;
-            break;
-        case T_INT:
-            break;
-        case T_LONG:
-            op += 1;
-            break;
-        case T_FLOAT:
-            op += 2;
-            break;
-        case T_DOUBLE:
-            op += 3;
-            break;
-        default:
-            throw new IllegalStateException("Cannot '" + name + "' against a non-numeric type");
+        switch(primType.typeCode()) {
+            case T_BYTE:
+                castOp = I2B;
+                break;
+            case T_CHAR:
+                castOp = I2C;
+                break;
+            case T_SHORT:
+                castOp = I2S;
+                break;
+            case T_INT:
+                break;
+            case T_LONG:
+                op += 1;
+                break;
+            case T_FLOAT:
+                op += 2;
+                break;
+            case T_DOUBLE:
+                op += 3;
+                break;
+            default:
+                throw new IllegalStateException("Cannot '" + name + "' against a non-numeric type");
         }
-
         addPushOp(primType, var);
-
         int stackPop = 0;
         if (value != null) {
             addPushOp(primType, value);
             stackPop = 1;
         }
-
         addBytecodeOp(op, stackPop);
-
         if (castOp != 0) {
             addBytecodeOp(castOp, 0);
         }
-
         addConversionOp(primType, varType);
-
         return storeToNewVar(varType);
     }
 
@@ -2960,58 +1850,56 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private LocalVar addLogicalOp(String name, byte op, OwnedVar var, Object value) {
         final BaseType varType = var.type();
         final BaseType primType = varType.unbox();
-
         if (primType == null) {
             throw new IllegalStateException("Cannot '" + name + "' against a non-numeric type");
         }
-
         if (value == null) {
             throw new IllegalArgumentException("Cannot '" + name + "' against null");
         }
-
         byte castOp = 0;
         int mask = 0;
-        check: switch (primType.typeCode()) {
-        case T_BYTE:
-            castOp = I2B;
-            if (op == IUSHR) {
-                mask = 0xff;
-            }
-            break;
-        case T_CHAR:
-            castOp = I2C;
-            break;
-        case T_SHORT:
-            castOp = I2S;
-            if (op == IUSHR) {
-                mask = 0xffff;
-            }
-            break;
-        case T_INT:
-            break;
-        case T_LONG:
-            op += 1;
-            break;
-        case T_FLOAT: case T_DOUBLE:
-            throw new IllegalStateException("Cannot '" + name + "' against a non-integer type");
-        case T_BOOLEAN: {
-            switch (op) {
-            case IAND: case IOR: case IXOR:
-                break check;
-            }
-            // fallthrough
+        check: switch(primType.typeCode()) {
+            case T_BYTE:
+                castOp = I2B;
+                if (op == IUSHR) {
+                    mask = 0xff;
+                }
+                break;
+            case T_CHAR:
+                castOp = I2C;
+                break;
+            case T_SHORT:
+                castOp = I2S;
+                if (op == IUSHR) {
+                    mask = 0xffff;
+                }
+                break;
+            case T_INT:
+                break;
+            case T_LONG:
+                op += 1;
+                break;
+            case T_FLOAT:
+            case T_DOUBLE:
+                throw new IllegalStateException("Cannot '" + name + "' against a non-integer type");
+            case T_BOOLEAN:
+                {
+                    switch(op) {
+                        case IAND:
+                        case IOR:
+                        case IXOR:
+                            break check;
+                    }
+                    // fallthrough
+                }
+            default:
+                throw new IllegalStateException("Cannot '" + name + "' against a non-numeric type");
         }
-        default:
-            throw new IllegalStateException("Cannot '" + name + "' against a non-numeric type");
-        }
-
         addPushOp(primType, var);
-
         if (mask != 0) {
             addPushOp(INT, mask);
             addBytecodeOp(IAND, 1);
         }
-
         if ((op & 0xff) < IAND) {
             // Second argument to shift instruction is always an int. If it's long, casting it
             // to an int is fine, since only the lower 5 or 6 bits are effective.
@@ -3024,15 +1912,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         } else {
             addPushOp(primType, value);
         }
-
         addBytecodeOp(op, 1);
-
         if (castOp != 0) {
             addBytecodeOp(castOp, 0);
         }
-
         addConversionOp(primType, varType);
-
         return storeToNewVar(varType);
     }
 
@@ -3045,52 +1929,40 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     private LocalVar addCompareOp(String name, byte op, OwnedVar var, Object value) {
         final BaseType varType = var.type();
         final BaseType primType = varType.unbox();
-
         if (primType == null) {
             throw new IllegalStateException("Cannot '" + name + "' against a non-primitive type");
         }
-
         if (value == null) {
             throw new IllegalArgumentException("Cannot '" + name + "' against null");
         }
-
         addPushOp(primType, var);
         addPushOp(primType, value);
-
         addOp: {
             useMethod: {
-                switch (primType.typeCode()) {
-                case T_LONG:
-                    op = LCMP;
-                    break useMethod;
-                case T_FLOAT:
-                    if (op != LCMP) {
+                switch(primType.typeCode()) {
+                    case T_LONG:
+                        op = LCMP;
                         break useMethod;
-                    }
-                    break;
-                case T_DOUBLE:
-                    if (op != LCMP) {
-                        op += 2;
-                        break useMethod;
-                    }
-                    break;
+                    case T_FLOAT:
+                        if (op != LCMP) {
+                            break useMethod;
+                        }
+                        break;
+                    case T_DOUBLE:
+                        if (op != LCMP) {
+                            op += 2;
+                            break useMethod;
+                        }
+                        break;
                 }
-
                 BaseType boxed = primType.box();
-
-                BaseType.Method method = boxed.findMethod
-                    ("compare", new BaseType[] {primType, primType}, -1, 1, null, null);
-
+                BaseType.Method method = boxed.findMethod("compare", new BaseType[] { primType, primType }, -1, 1, null, null);
                 ConstantPool.C_Method ref = mConstants.addMethod(boxed, method);
-
                 addOp(new InvokeOp(INVOKESTATIC, 2, ref));
-
                 break addOp;
             }
-
             addOp(new CompareOp(op));
         }
-
         return storeToNewVar(BaseType.INT);
     }
 
@@ -3116,7 +1988,8 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
     private static void sortSwitchCases(int[] cases, Label[] labels, int low, int high) {
         if (low < high) {
-            swapSwitchCases(cases, labels, low, (low + high) / 2); // move middle element to 0
+            // move middle element to 0
+            swapSwitchCases(cases, labels, low, (low + high) / 2);
             int last = low;
             for (int i = low + 1; i <= high; i++) {
                 if (cases[i] < cases[low]) {
@@ -3158,6 +2031,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * State tracked for flow analysis, which is used to build the StackMapTable.
      */
     final class Flow {
+
         // List of variables that have been visited and have a slot assigned.
         final List<LocalVar> mVarList;
 
@@ -3170,6 +2044,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         private Op mRemoved;
 
         private int mDepth;
+
         private Overflow mOverflow;
 
         Flow(List<LocalVar> varList, BitSet varUsage) {
@@ -3183,56 +2058,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * @param op always expected to be a Lab except for the very first op
          */
         void run(Op op) {
-            final BitSet original = (BitSet) mVarUsage.clone();
-
-            if (mDepth >= 100) {
-                // Prevent stack overflow.
-                mOverflow = new Overflow(mOverflow, op, original);
-                return;
-            }
-
-            while (true) {
-                mDepth++;
-
-                // Track the previous op for supporting removal, but cannot remove Lab ops.
-                Op prev = null;
-
-                while (true) {
-                    Op next;
-                    if (!op.isVisited()) {
-                        op.markVisited();
-                        mOpCount++;
-                        next = op.flow(this, prev);
-                    } else {
-                        next = op.revisit(this, prev);
-                    }
-                    if (next == null) {
-                        break;
-                    }
-                    if (next instanceof HandlerLab) {
-                        throw finishFail("Code flows into an exception handler");
-                    }
-
-                    if (mRemoved == op) {
-                        // Keep existing prev node in order for subsequent removes to be correct.
-                        mRemoved = null;
-                    } else {
-                        prev = op;
-                    }
-
-                    op = next;
-                }
-
-                if (--mDepth > 0 || mOverflow == null) {
-                    mVarUsage = original;
-                    break;
-                }
-
-                // Pop the overflow stack.
-                op = mOverflow.mOp;
-                mVarUsage = mOverflow.mVarUsage;
-                mOverflow = mOverflow.mPrev;
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -3240,44 +2066,39 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * @param next the next op to keep
          */
         void removeOps(Op prev, Op op, Op next, int amt) {
-            mRemoved = op;
-            TheMethodMaker.this.removeOps(prev, next);
-            mOpCount -= amt;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * @param replacement a new op which isn't in the linked list
          */
         void replaceOp(Op prev, Op original, Op replacement) {
-            mRemoved = original;
-            TheMethodMaker.this.replaceOp(prev, original, replacement);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         Op nextOpFor(Op op) {
-            return op == null ? mFirstOp : op.mNext;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         Op lastOp() {
-            return TheMethodMaker.this.mLastOp;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void addOps(Op op, Op last) {
-            TheMethodMaker.this.addOps(op, last);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         int nextSlot() {
-            List<LocalVar> vars = mVarList;
-            if (vars.isEmpty()) {
-                return 0;
-            }
-            LocalVar last = vars.get(vars.size() - 1);
-            return last.mSlot + last.slotWidth();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     private static class Overflow {
+
         final Overflow mPrev;
+
         final Op mOp;
+
         final BitSet mVarUsage;
 
         Overflow(Overflow prev, Op op, BitSet varUsage) {
@@ -3288,7 +2109,9 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     }
 
     abstract static class Op {
+
         Op mNext;
+
         int mState;
 
         abstract void appendTo(TheMethodMaker m);
@@ -3297,29 +2120,29 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * @return -1 if undefined
          */
         int lineNum() {
-            return (mState & 0x7fff_ffff) - 1;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * @param lineNum usually >= 0; can be -1 if undefined; other are values illegal
          */
         void lineNum(int lineNum) {
-            mState = (mState & 0x8000_0000) | ((lineNum + 1) & 0x7fff_ffff);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         boolean isVisited() {
-            return mState < 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void markVisited() {
-            mState |= 0x8000_0000;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * Should be called before running another pass over the code.
          */
         void reset() {
-            mState &= 0x7fff_ffff;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -3327,14 +2150,14 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * Subclasses should override this method if they have special flow patterns.
          */
         Op flow(Flow flow, Op prev) {
-            return mNext;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * Called if already visited. Return the next op if flow should continue.
          */
         Op revisit(Flow flow, Op prev) {
-            return flow(flow, prev);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -3342,16 +2165,20 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * single slot to the stack.
          */
         boolean isSimplePush() {
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     class Lab extends Op implements Label {
+
         int mAddress = -1;
 
         private int mUsedCount;
+
         private int[] mTrackOffsets;
+
         private BranchOp[] mTrackBranches;
+
         private int mTrackCount;
 
         // Bits are set for variables known to be available at this label.
@@ -3362,176 +2189,46 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void reset() {
-            super.reset();
-            mAddress = -1;
-            mTrackBranches = null;
-            mTrackCount = 0;
-            mVarUsage = null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Label here() {
-            if (isPositioned()) {
-                throw new IllegalStateException();
-            }
-            TheMethodMaker.this.addOp(this);
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Label goto_() {
-            TheMethodMaker.this.goto_(this);
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Label insert(Runnable body) {
-            final Op next = mNext;
-            final Op last = TheMethodMaker.this.mLastOp;
-
-            if (next == null) {
-                if (last != this) {
-                    // Unpositioned.
-                    throw new IllegalStateException();
-                }
-                // This label is the last operation, and so the body can be run immediately.
-                disallowFinish(true);
-                try {
-                    body.run();
-                    return label().here();
-                } finally {
-                    disallowFinish(false);
-                }
-            }
-
-            assert last != null && last != this;
-
-            // Temporarily position this label at the end.
-            mNext = null;
-            TheMethodMaker.this.mLastOp = this;
-
-            disallowFinish(true);
-            try {
-                body.run();
-                return label().here();
-            } finally {
-                TheMethodMaker.this.mLastOp.mNext = next;
-                TheMethodMaker.this.mLastOp = last;
-                disallowFinish(false);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public MethodMaker methodMaker() {
-            return TheMethodMaker.this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         boolean isPositioned() {
-            return mNext != null || TheMethodMaker.this.mLastOp == this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void appendTo(TheMethodMaker m) {
-            // Pseudo-op (no code to append).
-
-            mAddress = m.mCodeLen;
-
-            if (isTarget()) {
-                LocalVar[] vars = m.mVars;
-                BitSet usage = mVarUsage;
-
-                // First figure out the number of local codes to fill in. Assume that caller
-                // has already sorted the variables by slot.
-
-                int numCodes = 0;
-                for (int i=vars.length; --i>=0; ) {
-                    LocalVar var = vars[i];
-                    int slot = var.mSlot;
-                    if (usage.get(slot)) {
-                        if (numCodes <= 0) {
-                            numCodes = slot + 1;
-                        } else {
-                            // Wide sm codes consume two slots.
-                            numCodes -= var.slotWidth() - 1;
-                        }
-                    }
-                }
-
-                int[] localCodes;
-                if (numCodes <= 0) {
-                    localCodes = null;
-                } else {
-                    // Note that SM_TOP is zero, so all codes are SM_TOP by default.
-                    localCodes = new int[numCodes];
-
-                    int adjust = 0;
-                    for (LocalVar var : vars) {
-                        int slot = var.mSlot;
-                        int codeSlot = slot + adjust;
-                        if (codeSlot >= localCodes.length) {
-                            break;
-                        }
-                        if (usage.get(slot)) {
-                            localCodes[codeSlot] = var.smCode();
-                            // Wide sm codes consume two slots.
-                            adjust -= var.slotWidth() - 1;
-                        }
-                    }
-                }
-
-                int[] stackCodes = stackCodes(m);
-
-                m.mStackMapTable.add(mAddress, localCodes, stackCodes);
-            }
-
-            if (mTrackOffsets != null && mTrackCount != 0) {
-                byte[] code = m.mCode;
-                for (int i=0; i<mTrackCount; i++) {
-                    int offset = mTrackOffsets[i];
-                    if (offset >= 0) {
-                        int srcAddr = ((short) cShortArrayHandle.get(code, offset)) & 0xffff;
-                        int branchAmount = mAddress - srcAddr;
-                        if (branchAmount <= 32767) {
-                            cShortArrayHandle.set(code, offset, (short) branchAmount);
-                        } else {
-                            // Convert to wide branch and perform another code pass.
-                            mTrackBranches[i].makeWide(m);
-                        }
-                    } else {
-                        // Wide encoding.
-                        offset = ~offset;
-                        int branchAmount = mAddress - (int) cIntArrayHandle.get(code, offset);
-                        cIntArrayHandle.set(code, offset, branchAmount);
-                    }
-                }
-                m.mUnpositionedLabels--;
-                mTrackCount = 0;
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Op flow(Flow flow, Op prev) {
-            mVarUsage = (BitSet) flow.mVarUsage.clone();
-            return mNext;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Op revisit(Flow flow, Op prev) {
-            if (mVarUsage != null) {
-                if (mVarUsage.equals(flow.mVarUsage)) {
-                    // Nothing changed.
-                    return null;
-                }
-                flow.mVarUsage.and(mVarUsage);
-                if (mVarUsage.equals(flow.mVarUsage)) {
-                    // Still nothing changed.
-                    return null;
-                }
-            }
-            // Variable usage at this label changed, so the code that follows will need to be
-            // revisited.
-            mVarUsage = (BitSet) flow.mVarUsage.clone();
-            return mNext;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -3539,42 +2236,28 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * exception handler.
          */
         void targeted() {
-            mUsedCount++;
-            if (mTrackOffsets == null) {
-                mTrackOffsets = new int[4];
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * Must be called when label is used by an exception handler.
          */
         void handler() {
-            mUsedCount |= (1 << 31);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * @return true if totally unused as a branch target or an exception handler.
          */
         boolean lessUsed() {
-            int uc = mUsedCount;
-            int count = uc & ~(1 << 31);
-
-            if (count != 0) {
-                count--;
-                if (count == 0) {
-                    mTrackOffsets = null;
-                }
-                mUsedCount = uc = uc & (1 << 31) | count; 
-            }
-
-            return uc == 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * By default, only returns true if label was reached by a branch.
          */
         boolean isTarget() {
-            return (mUsedCount & ~(1 << 31)) != 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -3582,45 +2265,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * method must have already been called when the operation was initially created.
          */
         void comesFrom(BranchOp branch, TheMethodMaker m) {
-            int srcAddr = m.mCodeLen - 1; // opcode address
-
-            if (mAddress >= 0) {
-                int distance = mAddress - srcAddr;
-
-                if (distance >= -32768) {
-                    m.appendShort(distance);
-                } else {
-                    // Wide back branch.
-                    byte op = m.mCode[srcAddr];
-                    if (op == GOTO) {
-                        m.mCode[srcAddr] = GOTO_W;
-                        m.appendInt(distance);
-                    } else {
-                        // Convert to wide branch and perform another code pass.
-                        branch.makeWide(m);
-                    }
-                }
-
-                return;
-            }
-
-            // Track the offset and update the code when the label is positioned. Encode the
-            // offset for later calculation of the relative branch amount.
-
-            int offset = m.mCodeLen;
-            m.appendShort(srcAddr);
-
-            addTrackOffset(m, offset);
-
-            // Also track the branch itself, in case it needs to be wide.
-
-            if (mTrackBranches == null) {
-                mTrackBranches = new BranchOp[mTrackOffsets.length];
-            } if (mTrackBranches.length < mTrackOffsets.length) {
-                mTrackBranches = Arrays.copyOf(mTrackBranches, mTrackOffsets.length);
-            }
-
-            mTrackBranches[mTrackCount - 1] = branch;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private void addTrackOffset(TheMethodMaker m, int offset) {
@@ -3633,32 +2278,14 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         }
 
         void comesFromWide(TheMethodMaker m, int srcAddr) {
-            if (mAddress >= 0) {
-                m.appendInt(mAddress - srcAddr);
-                return;
-            }
-
-            // Track the offset and update the code when the label is positioned. Encode the
-            // offset for later calculation of the relative branch amount.
-            int offset = m.mCodeLen;
-            m.appendInt(srcAddr);
-
-            // Encode negative offset to indicate wide encoding.
-            addTrackOffset(m, ~offset);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * Return the StackMapTable codes at this label.
          */
         int[] stackCodes(TheMethodMaker m) {
-            if (m.mStackSize == 0) {
-                return null;
-            }
-            int[] codes = new int[m.mStackSize];
-            for (int i=0; i<codes.length; i++) {
-                codes[i] = m.mStack[i].smCode();
-            }
-            return codes;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -3666,17 +2293,13 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Special label which decrements the tracked stack but doesn't actually emit a pop opcode.
      */
     class PopLab extends Lab {
+
         PopLab() {
         }
 
         @Override
         void appendTo(TheMethodMaker m) {
-            int newSize = m.mStackSize - 1;
-            if (newSize < 0) {
-                throw finishFail("Stack is empty");
-            }
-            m.mStackSize = newSize;
-            super.appendTo(m);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -3684,7 +2307,9 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Exception handler catch label.
      */
     class HandlerLab extends Lab {
+
         private final BaseType mCatchType;
+
         private final int mSmCatchCode;
 
         HandlerLab(BaseType catchType, int smCatchCode) {
@@ -3694,19 +2319,17 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            super.appendTo(m);
-            m.stackPush(mCatchType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isTarget() {
-            // Won't be reached by a branch, but instead will only be reached by tryCatchFlow.
-            return isVisited();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int[] stackCodes(TheMethodMaker m) {
-            return new int[] {mSmCatchCode};
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -3714,6 +2337,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Simple bytecode operation.
      */
     static class BytecodeOp extends Op {
+
         int mCode;
 
         /**
@@ -3725,60 +2349,49 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            m.appendOp(op(), stackPop());
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final byte op() {
-            return (byte) mCode;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         final int stackPop() {
-            return mCode >>> 8;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Op flow(Flow flow, Op prev) {
-            byte op = op();
-            if (op == ATHROW) {
-                return null;
-            }
-            return mNext;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static class CompareOp extends BytecodeOp {
+
         CompareOp(byte op) {
             super(op, 2);
         }
 
         @Override
         void appendTo(TheMethodMaker m) {
-            super.appendTo(m);
-            m.stackPush(INT);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static class ReturnOp extends BytecodeOp {
+
         ReturnOp(byte op, int stackPop) {
             super(op, stackPop);
         }
 
         @Override
         Op flow(Flow flow, Op prev) {
-            // Check if this is a redundant return operation which can be eliminated.
-
-            if (OPTIMIZE && op() == RETURN &&
-                mNext instanceof Lab lab && lab.mNext instanceof ReturnOp nr && nr.op() == RETURN)
-            {
-                flow.removeOps(prev, this, lab, 1);
-                return lab;
-            }
-
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class BranchOp extends BytecodeOp {
+
         Lab mTarget;
 
         /**
@@ -3792,81 +2405,16 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            byte op = op();
-            if (op == GOTO_W) {
-                int srcAddr = m.mCodeLen;
-                m.appendByte(GOTO_W);
-                mTarget.comesFromWide(m, srcAddr);
-            } else {
-                m.appendOp(op, stackPop());
-                mTarget.comesFrom(this, m);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Op flow(Flow flow, Op prev) {
-            Lab target;
-            Op next;
-
-            while (true) {
-                target = mTarget;
-                next = mNext;
-
-                byte op = op();
-
-                if (op == GOTO || op == GOTO_W) {
-                    if (OPTIMIZE && target == next) {
-                        // Remove silly goto.
-                        flow.removeOps(prev, this, next, 1);
-                        target.lessUsed();
-                    }
-                    return target;
-                }
-
-                // If the next op is a goto, then flip the condition and remove the goto.
-
-                if (!OPTIMIZE) {
-                    break;
-                }
-
-                if (!(next instanceof BranchOp nextBranch)) {
-                    break;
-                }
-
-                if (nextBranch.op() != GOTO || next.mNext != target) {
-                    break;
-                }
-
-                Op newNext = target;
-                int amtRemoved = 1;
-                if (target.lessUsed()) {
-                    newNext = target.mNext;
-                    amtRemoved++;
-                }
-                flip(op);
-                mTarget = nextBranch.mTarget;
-                flow.removeOps(this, null, newNext, amtRemoved);
-            }
-
-            flow.run(target);
-            return next;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void makeWide(TheMethodMaker m) {
-            byte op = op();
-            if (op == GOTO) {
-                mCode = GOTO_W;
-            } else {
-                flip(op);
-                Op cont = mNext;
-                mNext = new BranchOp(GOTO_W, 0, mTarget);
-                mTarget = m.new Lab();
-                mTarget.targeted();
-                mNext.mNext = mTarget;
-                mTarget.mNext = cont;
-            }
-            // Need to perform flow analysis again.
-            m.mFinished = -1;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -3878,8 +2426,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     }
 
     static final class SwitchOp extends BytecodeOp {
+
         Lab mDefault;
+
         final int[] mCases;
+
         final Lab[] mLabels;
 
         SwitchOp(byte op, Lab defaultLabel, int[] cases, Lab[] labels) {
@@ -3891,39 +2442,12 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            final int srcAddr = m.mCodeLen;
-            super.appendTo(m);
-            m.appendPad(3 - (srcAddr & 3));
-            mDefault.comesFromWide(m, srcAddr);
-
-            if (op() == LOOKUPSWITCH) {
-                m.appendInt(mCases.length);
-                for (int i = 0; i < mCases.length; i++) {
-                    m.appendInt(mCases[i]);
-                    mLabels[i].comesFromWide(m, srcAddr);
-                }
-            } else {
-                int smallest = mCases[0];
-                int largest = mCases[mCases.length - 1];
-                m.appendInt(smallest);
-                m.appendInt(largest);
-                for (int i = 0, c = smallest; c <= largest; c++) {
-                    if (c == mCases[i]) {
-                        mLabels[i].comesFromWide(m, srcAddr);
-                        i++;
-                    } else {
-                        mDefault.comesFromWide(m, srcAddr);
-                    }
-                }
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Op flow(Flow flow, Op prev) {
-            for (Lab lab : mLabels) {
-                flow.run(lab);
-            }
-            return mDefault;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -3933,15 +2457,12 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * @param exits maps final targets to handler labels
          */
         void finallyExits(TheMethodMaker m, HashSet<Lab> inside, Map<Lab, Lab> exits) {
-            mDefault = m.finallyExit(inside, exits, mDefault);
-
-            for (int i=0; i<mLabels.length; i++) {
-                mLabels[i] = m.finallyExit(inside, exits, mLabels[i]);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class FieldOp extends BytecodeOp {
+
         final ConstantPool.C_Field mFieldRef;
 
         FieldOp(byte op, int stackPop, ConstantPool.C_Field fieldRef) {
@@ -3951,21 +2472,17 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            super.appendTo(m);
-            m.appendShort(mFieldRef.mIndex);
-            byte op = op();
-            if (op == GETFIELD || op == GETSTATIC) {
-                m.stackPush(mFieldRef.mField.type());
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isSimplePush() {
-            return op() == GETSTATIC && mFieldRef.mField.type().slotWidth() == 1;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class InvokeOp extends BytecodeOp {
+
         final ConstantPool.C_Method mMethodRef;
 
         InvokeOp(byte op, int stackPop, ConstantPool.C_Method methodRef) {
@@ -3975,14 +2492,8 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            super.appendTo(m);
-            m.appendShort(mMethodRef.mIndex);
-            BaseType returnType = mMethodRef.mMethod.returnType();
-            if (returnType != VOID) {
-                m.stackPush(returnType);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
-
         // Note: Is never called because method invocation always stores to a local variable.
         /*
         @Override
@@ -3993,7 +2504,9 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
     }
 
     static final class InvokeInterfaceOp extends BytecodeOp {
+
         final ConstantPool.C_Method mMethodRef;
+
         final int mNargs;
 
         InvokeInterfaceOp(int stackPop, ConstantPool.C_Method methodRef, int nargs) {
@@ -4004,19 +2517,14 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            super.appendTo(m);
-            m.appendShort(mMethodRef.mIndex);
-            m.appendByte(mNargs);
-            m.appendByte(0);
-            BaseType returnType = mMethodRef.mMethod.returnType();
-            if (returnType != VOID) {
-                m.stackPush(returnType);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class InvokeDynamicOp extends BytecodeOp {
+
         final ConstantPool.C_Dynamic mDynamic;
+
         final BaseType mReturnType;
 
         InvokeDynamicOp(int stackPop, ConstantPool.C_Dynamic dynamic, BaseType returnType) {
@@ -4027,14 +2535,8 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            super.appendTo(m);
-            m.appendShort(mDynamic.mIndex);
-            m.appendShort(0);
-            if (mReturnType != VOID) {
-                m.stackPush(mReturnType);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
-
         // Note: Is never called because method invocation always stores to a local variable.
         /*
         @Override
@@ -4048,6 +2550,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Push a constant to the stack and optionally perform a conversion.
      */
     abstract static class ConstantOp extends Op {
+
         final BaseType mType;
 
         /**
@@ -4059,27 +2562,17 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         Op flow(Flow flow, Op prev) {
-            Op next = mNext;
-
-            // Check if storing to an unused variable and remove the pair.
-
-            if (OPTIMIZE && next instanceof StoreVarOp op && op.unusedVar()) {
-                next = next.mNext;
-                // Removing 2 ops, but specify 1 because the store op won't be visited.
-                flow.removeOps(prev, this, next, 1);
-                return next;
-            }
-
-            return next;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isSimplePush() {
-            return mType.slotWidth() == 1;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class BasicConstantOp extends ConstantOp {
+
         final Object mValue;
 
         /**
@@ -4092,11 +2585,12 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            m.pushConstant(mValue, mType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     static final class ExplicitConstantOp extends ConstantOp {
+
         final ConstantPool.Constant mConstant;
 
         /**
@@ -4109,15 +2603,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            int typeCode = mType.typeCode();
-            if (typeCode == T_DOUBLE || typeCode == T_LONG) {
-                int index = mConstant.mIndex;
-                m.appendByte(LDC2_W);
-                m.appendShort(index);
-                m.stackPush(mType);
-            } else {
-                m.pushConstant(mConstant, mType);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -4125,6 +2611,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Accesses a local variable.
      */
     abstract static class LocalVarOp extends Op {
+
         final LocalVar mVar;
 
         LocalVarOp(LocalVar var) {
@@ -4133,19 +2620,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         Op flow(Flow flow, Op prev) {
-            LocalVar var = mVar;
-            int slot = var.mSlot;
-
-            if (slot < 0) {
-                List<LocalVar> varList = flow.mVarList;
-                slot = flow.nextSlot();
-                var.mSlot = slot;
-                varList.add(var);
-            }
-
-            flow.mVarUsage.set(slot);
-
-            return mNext;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -4153,6 +2628,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Push a local variable to the stack.
      */
     static final class PushVarOp extends LocalVarOp {
+
         PushVarOp(LocalVar var) {
             super(var);
             var.mPushCount++;
@@ -4160,49 +2636,17 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            m.pushVar(mVar);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Op flow(Flow flow, Op prev) {
-            Op next = mNext;
-
-            // Check if storing to an unused variable and remove the pair.
-
-            if (OPTIMIZE && next instanceof StoreVarOp op && op.unusedVar()) {
-                mVar.mPushCount--;
-                next = next.mNext;
-                // Removing 2 ops, but specify 1 because the store op won't be visited.
-                flow.removeOps(prev, this, next, 1);
-                return next;
-            }
-
-            int slot = mVar.mSlot;
-
-            if (slot < 0) {
-                IllegalStateException ex = mVar.methodMaker().finishFail
-                    ("Accessing an unassigned variable: type=" + mVar.type().name() +
-                     ", name=" + mVar.name());
-
-                if (TheClassMaker.DEBUG) {
-                    // Print the exception and allow the class to be defined, but it will
-                    // produce a VerifyError. The DebugWriter will write a file in order for
-                    // the class to be examined in detail.
-                    ex.printStackTrace(System.out);
-                    return super.flow(flow, prev);
-                }
-
-                throw ex;
-            }
-
-            flow.mVarUsage.set(slot);
-
-            return mNext;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean isSimplePush() {
-            return mVar.slotWidth() == 1;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -4210,65 +2654,23 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Stores to a local variable from the stack.
      */
     static final class StoreVarOp extends LocalVarOp {
+
         StoreVarOp(LocalVar var) {
             super(var);
         }
 
         @Override
         void appendTo(TheMethodMaker m) {
-            if (unusedVar() && mVar.mSlot < 0) {
-                m.stackPop();
-            } else {
-                // If unused but a slot is defined, then need to ensure that the variable is
-                // definitely assigned to keep the verifier happy.
-                m.storeVar(mVar);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         Op flow(Flow flow, Op prev) {
-            if (unusedVar()) {
-                // Won't actually store, but will pop. See appendTo method above.
-                return mNext;
-            }
-
-            // If storing to a single-use variable, try to eliminate it.
-
-            if (OPTIMIZE && mVar.mPushCount == 1 &&
-                // Don't eliminate named variables which can be null, otherwise a possible
-                // NullPointerException message won't refer to the variable name.
-                (mVar.name() == null || mVar.type().isPrimitive()))
-            {
-                Op next = mNext;
-
-                if (next instanceof PushVarOp push) {
-                    // If performing a store/push pair to the same variable, just remove the pair
-                    // of operations and rely on the operand stack.
-                    if (mVar == push.mVar) {
-                        mVar.mPushCount = 0;
-                        next = push.mNext;
-                        // Removing 2 ops, but specify 1 because the push op won't be visited.
-                        flow.removeOps(prev, this, next, 1);
-                        return next;
-                    }
-                }
-
-                // Check if the variable can be eliminated by using a swap.
-                if (mVar.slotWidth() == 1 && next.isSimplePush() &&
-                    next.mNext instanceof PushVarOp np && mVar == np.mVar)
-                {
-                    mVar.mPushCount = 0;
-                    flow.removeOps(prev, this, next, 1);
-                    flow.replaceOp(next, np, new BytecodeOp(Opcodes.SWAP, 0));
-                    return next;
-                }
-            }
-
-            return super.flow(flow, prev);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         boolean unusedVar() {
-            return mVar.mPushCount == 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -4276,6 +2678,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Increments an integer variable.
      */
     static final class IncOp extends LocalVarOp {
+
         final int mAmount;
 
         IncOp(LocalVar var, int amount) {
@@ -4286,142 +2689,75 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         void appendTo(TheMethodMaker m) {
-            int slot = mVar.mSlot;
-            if (-128 <= mAmount && mAmount < 128 && slot < 256) {
-                m.appendByte(IINC);
-                m.appendByte(slot);
-                m.appendByte(mAmount);
-            } else {
-                m.appendByte(WIDE);
-                m.appendByte(IINC);
-                m.appendShort(slot);
-                m.appendShort(mAmount);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     abstract class OwnedVar implements Variable, Typed {
+
         @Override
         public ClassMaker makerType() {
-            return type().makerType();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable clear() {
-            BaseType type = type();
-            if (type.isObject()) {
-                set(null);
-            } else if (type != BOOLEAN) {
-                set(0);
-            } else {
-                set(false);
-            }
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         boolean tryPushTo(TheMethodMaker mm) {
-            if (TheMethodMaker.this == mm) {
-                push();
-                return true;
-            }
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         abstract void push();
 
         void push(BaseType type) {
-            Op savepoint = mLastOp;
-            try {
-                push();
-                addConversionOp(type(), type);
-            } catch (Throwable e) {
-                rollback(savepoint);
-                throw e;
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void pushObject() {
-            push();
-            BaseType type = type();
-            if (type.isPrimitive()) {
-                addConversionOp(type, type.box());
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         abstract void adjustPushCount(int amt);
 
         @Override
         public Variable setExact(Object value) {
-            if (value == null) {
-                return set(null);
-            }
-
-            BaseType type = type();
-
-            if (!type.isAssignableFrom(BaseType.from(value.getClass()))) {
-                throw new IllegalStateException("Mismatched type");
-            }
-
-            addStoreConstantOp(new ExplicitConstantOp(addExactConstant(type, value), type));
-
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * @throws IllegalArgumentException if the constant isn't defined in the same ClassMaker
          */
         Variable setConstant(ConstantVar cv) {
-            BaseType type = type();
-
-            if (!type.isAssignableFrom(cv.type())) {
-                throw new IllegalStateException("Mismatched type");
-            }
-
-            addStoreConstantOp(new ExplicitConstantOp(cv.obtain(TheMethodMaker.this), type));
-
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         abstract void addStoreConstantOp(ExplicitConstantOp op);
 
         @Override
         public LocalVar get() {
-            push();
-            return storeToNewVar(type());
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void ifTrue(Label label) {
-            push(BOOLEAN);
-            addBranchOp(IFNE, 1, label);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void ifFalse(Label label) {
-            push(BOOLEAN);
-            addBranchOp(IFEQ, 1, label);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void ifEq(Object value, Label label) {
-            if (value == null) {
-                nullCompareCheck();
-                push();
-                addBranchOp(IFNULL, 1, label);
-            } else {
-                ifRelational(value, label, true, IF_ICMPEQ, IFEQ);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void ifNe(Object value, Label label) {
-            if (value == null) {
-                nullCompareCheck();
-                push();
-                addBranchOp(IFNONNULL, 1, label);
-            } else {
-                ifRelational(value, label, true, IF_ICMPNE, IFNE);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private void nullCompareCheck() {
@@ -4432,22 +2768,22 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public void ifLt(Object value, Label label) {
-            ifRelational(value, label, false, IF_ICMPLT, IFLT);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void ifGe(Object value, Label label) {
-            ifRelational(value, label, false, IF_ICMPGE, IFGE);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void ifGt(Object value, Label label) {
-            ifRelational(value, label, false, IF_ICMPGT, IFGT);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void ifLe(Object value, Label label) {
-            ifRelational(value, label, false, IF_ICMPLE, IFLE);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -4457,22 +2793,16 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          */
         private void ifRelational(Object value, Label label, boolean eq, byte op, byte zeroOp) {
             requireNonNull(value);
-
             BaseType typeCmp;
-
             if (value instanceof LocalVar var) {
                 typeCmp = comparisonType(var.mType, eq);
                 push(typeCmp);
                 addPushOp(typeCmp, value);
             } else {
                 BaseType knownValueType = null;
-
                 if (value instanceof Number num) {
                     BaseType valueType = BaseType.from(value.getClass());
-
-                    if (num.longValue() == 0 && num.doubleValue() == 0
-                        && (valueType.unboxTypeCode() != T_OBJECT))
-                    {
+                    if (num.longValue() == 0 && num.doubleValue() == 0 && (valueType.unboxTypeCode() != T_OBJECT)) {
                         BaseType unbox = type().unbox();
                         if (unbox != null) {
                             int code = unbox.typeCode();
@@ -4484,7 +2814,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                             }
                         }
                     }
-
                     knownValueType = valueType.unbox();
                 } else if (value instanceof Boolean) {
                     BaseType unbox = type().unbox();
@@ -4501,12 +2830,10 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                         addBranchOp(zeroOp, 1, label);
                         return;
                     }
-
                     knownValueType = BOOLEAN;
                 } else if (value instanceof Character) {
                     knownValueType = CHAR;
                 }
-
                 if (knownValueType != null) {
                     // The value is a known constant type, which might need to be converted to
                     // a common comparison type.
@@ -4526,36 +2853,27 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                     addConversionOp(valueType, typeCmp);
                 }
             }
-
             byte cmpOp;
-
-            switch (typeCmp.stackMapCode()) {
-            case SM_OBJECT:
-                addBranchOp((byte) (op + (IF_ACMPEQ - IF_ICMPEQ)), 2, label);
-                return;
-
-            case SM_INT:
-                addBranchOp(op, 2, label);
-                return;
-
-            case SM_FLOAT:
-                cmpOp = (zeroOp == IFLE || zeroOp == IFLT) ? FCMPG : FCMPL;
-                break;
-
-            case SM_DOUBLE:
-                cmpOp = (zeroOp == IFLE || zeroOp == IFLT) ? DCMPG : DCMPL;
-                break;
-
-            case SM_LONG:
-                cmpOp = LCMP;
-                break;
-
-            default:
-                throw new AssertionError();
+            switch(typeCmp.stackMapCode()) {
+                case SM_OBJECT:
+                    addBranchOp((byte) (op + (IF_ACMPEQ - IF_ICMPEQ)), 2, label);
+                    return;
+                case SM_INT:
+                    addBranchOp(op, 2, label);
+                    return;
+                case SM_FLOAT:
+                    cmpOp = (zeroOp == IFLE || zeroOp == IFLT) ? FCMPG : FCMPL;
+                    break;
+                case SM_DOUBLE:
+                    cmpOp = (zeroOp == IFLE || zeroOp == IFLT) ? DCMPG : DCMPL;
+                    break;
+                case SM_LONG:
+                    cmpOp = LCMP;
+                    break;
+                default:
+                    throw new AssertionError();
             }
-
             addOp(new CompareOp(cmpOp));
-
             addBranchOp(zeroOp, 1, label);
         }
 
@@ -4567,7 +2885,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
             check: {
                 BaseType thisCmp = type();
                 BaseType otherCmp = other;
-
                 if (eq && thisCmp.isObject() && otherCmp.isObject()) {
                     // Just do a plain object equality comparison.
                 } else {
@@ -4579,7 +2896,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                         break check;
                     }
                 }
-
                 int cost1 = other.canConvertTo(thisCmp);
                 int cost2;
                 if (cost1 == 0 || cost1 < (cost2 = type().canConvertTo(otherCmp))) {
@@ -4588,136 +2904,86 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                     return otherCmp;
                 }
             }
-
-            throw new IllegalStateException
-                ("Incomparable types: " + type().name() + " with " + other.name());
+            throw new IllegalStateException("Incomparable types: " + type().name() + " with " + other.name());
         }
 
         @Override
         public void switch_(Label defaultLabel, int[] cases, Label... labels) {
-            if (cases.length != labels.length) {
-                throw new IllegalArgumentException("Number of cases and labels doesn't match");
-            }
-
-            if (cases.length == 0) {
-                goto_(defaultLabel);
-                return;
-            }
-
-            Lab defaultLab = target(defaultLabel);
-
-            if (cases.length == 1) {
-                Lab lab = target(labels[0]);
-                push(INT);
-                if (cases[0] == 0) {
-                    addBranchOp(IFEQ, 1, lab);
-                } else {
-                    addOp(new BasicConstantOp(cases[0], INT));
-                    addBranchOp(IF_ICMPEQ, 2, lab);
-                }
-                goto_(defaultLab);
-                return;
-            }
-
-            defaultLab.targeted();
-
-            Lab[] labs = new Lab[labels.length];
-            for (int i=0; i<labels.length; i++) {
-                (labs[i] = target(labels[i])).targeted();
-            }
-
-            cases = cases.clone();
-
-            sortSwitchCases(cases, labs);
-
-            for (int i=1; i<cases.length; i++) {
-                if (cases[i] == cases[i - 1]) {
-                    throw new IllegalArgumentException("Duplicate switch cases: " + cases[i]);
-                }
-            }
-
-            push(INT);
-
-            addSwitchOp(defaultLab, cases, labs);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         // Note: When defining new kinds of switch methods, be sure to define overrides in the
         // BaseFieldVar class, to ensure that the switch is acting upon a stable local variable
         // instead of a field. This prevents problems caused by the field value changing while
         // the switch implementation examines it multiple times.
-
         @Override
         public void switch_(Label defaultLabel, String[] cases, Label... labels) {
-            Switcher.switchString(TheMethodMaker.this, this, defaultLabel, cases, labels);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void switch_(Label defaultLabel, Enum<?>[] cases, Label... labels) {
-            Switcher.switchEnum(!mClassMaker.allowExactConstants(),
-                                TheMethodMaker.this, this, defaultLabel, cases, labels);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void switch_(Label defaultLabel, Object[] cases, Label... labels) {
-            if (!mClassMaker.allowExactConstants()) {
-                throw new IllegalStateException("Making an external class");
-            }
-            Switcher.switchObject(TheMethodMaker.this, this, defaultLabel, cases, labels);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar add(Object value) {
-            return addMathOp("add", IADD, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar sub(Object value) {
-            return addMathOp("subtract", ISUB, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar mul(Object value) {
-            return addMathOp("multiply", IMUL, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar div(Object value) {
-            return addMathOp("divide", IDIV, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar rem(Object value) {
-            return addMathOp("remainder", IREM, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar eq(Object value) {
-            return relational(value, true, IF_ICMPEQ, IFEQ);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar ne(Object value) {
-            return relational(value, true, IF_ICMPNE, IFNE);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar lt(Object value) {
-            return relational(value, false, IF_ICMPLT, IFLT);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar ge(Object value) {
-            return relational(value, false, IF_ICMPGE, IFGE);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar gt(Object value) {
-            return relational(value, false, IF_ICMPGT, IFGT);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar le(Object value) {
-            return relational(value, false, IF_ICMPLE, IFLE);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -4732,49 +2998,34 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                     requireNonNull(val);
                 }
             }
-
             final Object value = val;
             final LocalVar result = new LocalVar(BOOLEAN);
-
             // Indicate that the arguments will be used at some point, preventing premature
             // elimination of local variables.
             adjustPushCount(1);
             TheMethodMaker.adjustPushCount(value, 1);
-
             // Add a temporary operation which gets replaced during flow analysis.
-
             addOp(new Op() {
+
                 @Override
                 void appendTo(TheMethodMaker m) {
-                    // Should always get replaced.
-                    throw new AssertionError();
+                    throw new UnsupportedOperationException("STUB: not implemented");
                 }
 
                 @Override
                 Op flow(Flow flow, Op prev) {
-                    // The replace method will add new operations, so make sure they're
-                    // attributed to the correct source code line number.
-                    final int original = mLineNum;
-                    mLineNum = lineNum();
-                    try {
-                        return replace(flow, prev);
-                    } finally {
-                        mLineNum = original;
-                    }
+                    throw new UnsupportedOperationException("STUB: not implemented");
                 }
 
                 private Op replace(Flow flow, Op prev) {
                     // Replace this operation with real ones.
-
                     // Fix the push counts. They'll get adjusted again by the new operations.
                     // This correction isn't strictly necessary, but it might help with future
                     // optimizations which reduce variable usage.
                     adjustPushCount(-1);
                     TheMethodMaker.adjustPushCount(value, -1);
-
                     final Op next = mNext;
                     final Op last = flow.lastOp();
-
                     /*
                       The straightforward implementation stores the comparison result into a
                       boolean variable, but this can result in more "if" branch operations than
@@ -4800,17 +3051,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                       were encountered, they'll be eliminated later by the StoreVarOp.flow
                       method.
                      */
-
-                    direct: if (OPTIMIZE && result.mPushCount == 1 &&
-                                next instanceof PushVarOp push && push.mVar == result)
-                    {
+                    direct: if (OPTIMIZE && result.mPushCount == 1 && next instanceof PushVarOp push && push.mVar == result) {
                         BranchOp branch;
                         byte branchOp;
-
                         Op n = push.mNext;
-
                         ArrayList<LocalVar> unusedVars = null;
-
                         while (true) {
                             if (n instanceof BranchOp) {
                                 branch = (BranchOp) n;
@@ -4842,13 +3087,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                                 break direct;
                             }
                         }
-
                         // At a minimum, three operations will be removed: this temporary
                         // operation, the first push, and the final branch against the boolean
                         // result. Additional operations are removed if unnecessary store/push
                         // pairs were encountered.
                         int toRemove = 3;
-
                         if (unusedVars != null) {
                             toRemove += unusedVars.size() * 2;
                             for (LocalVar v : unusedVars) {
@@ -4857,16 +3100,13 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                                 v.mPushCount = 0;
                             }
                         }
-
                         // Remove this temporary operation, the branch, and all operations in
                         // between. Null is passed as the next op, and so all of the remaining
                         // operations are effectively removed at this point. They'll be added
                         // back when addOps is called below.
                         flow.removeOps(prev, this, null, toRemove);
                         branch.mTarget.lessUsed();
-
                         // Insert new operations which perform a direct "if" branch.
-
                         if (value == null) {
                             byte effectiveOp = (byte) (zeroOp + (IFNULL - IFEQ));
                             if (branchOp == IFEQ) {
@@ -4883,19 +3123,15 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                             }
                             ifRelational(value, branch.mTarget, eq, effectiveOp, effectiveZeroOp);
                         }
-
                         // Add back the operations that were removed earlier.
                         flow.addOps(branch.mNext, last);
-
                         return flow.nextOpFor(prev);
                     }
-
                     // Remove this temporary operation, and then insert new operations that
                     // store to a boolean variable. Null is passed as the next op, and so all
                     // of the remaining operations are effectively removed at this point.
                     // They'll be added back when addOps is called below.
                     flow.removeOps(prev, this, null, 1);
-
                     PopLab match = new PopLab();
                     if (value == null) {
                         push();
@@ -4912,328 +3148,117 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                     addOp(new BasicConstantOp(true, BOOLEAN));
                     cont.here();
                     addStoreOp(result);
-
                     // Add back the operations that were removed earlier.
                     flow.addOps(next, last);
-
                     return flow.nextOpFor(prev);
                 }
             });
-
             return result;
         }
 
         @Override
         public LocalVar instanceOf(Object clazz) {
-            if (!type().isObject()) {
-                throw new IllegalStateException("Not an object type");
-            }
-
-            BaseType isType = mClassMaker.typeFrom(clazz);
-
-            if (!isType.isHidden()) {
-                ConstantPool.C_Class constant = mConstants.addClass(isType);
-
-                push();
-
-                addOp(new BytecodeOp(INSTANCEOF, 1) {
-                    @Override
-                    void appendTo(TheMethodMaker m) {
-                        super.appendTo(m);
-                        m.appendShort(constant.mIndex);
-                        m.stackPush(BOOLEAN);
-                    }
-                });
-            } else {
-                // Call the Class.isInstance method.
-
-                BaseType classType = BaseType.from(Class.class);
-                BaseType objType = BaseType.from(Object.class);
-
-                ConstantPool.C_Method ref = mConstants.addMethod
-                    (classType.findMethod("isInstance",
-                                          new BaseType[] {objType}, 0, -1, null, null));
-
-                var classVar = new LocalVar(classType);
-                classVar.setExact(isType.classType());
-                addOp(new PushVarOp(classVar));
-                push();
-
-                addOp(new InvokeOp(INVOKEVIRTUAL, 2, ref));
-            }
-
-            return storeToNewVar(BOOLEAN);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar cast(Object clazz) {
-            final BaseType fromType = type();
-            final BaseType toType = mClassMaker.typeFrom(clazz);
-            final int code = fromType.canConvertTo(toType);
-
-            if (code != Integer.MAX_VALUE) {
-                // Widening conversion, boxing, unboxing, or equal types.
-                push();
-                doAddConversionOp(fromType, toType, code);
-            } else if (toType.isObject()) {
-                if (!fromType.isObject()) {
-                    BaseType unbox;
-                    if (fromType.isPrimitive() && (unbox = toType.unbox()) != null) {
-                        // Narrowing and boxing conversion.
-                        return cast(unbox.classType()).cast(clazz);
-                    }
-                    throw new IllegalStateException
-                        ("Unsupported cast: " + fromType.name() + " to " + toType.name());
-                }
-
-                // Basic object cast.
-
-                if (toType.isHidden()) {
-                    // Use a MethodHandle to do the work. See ConstantBootstraps.explicitCast.
-
-                    Class<?> toClass = toType.classType();
-                    MethodHandle id = MethodHandles.identity(toClass);
-                    MethodType mt = MethodType.methodType(toClass, Object.class);
-                    MethodHandle converter = MethodHandles.explicitCastArguments(id, mt);
-
-                    BaseType handleType = BaseType.from(MethodHandle.class);
-                    var handleVar = new LocalVar(handleType);
-                    handleVar.setExact(converter);
-                    addOp(new PushVarOp(handleVar));
-                    push();
-
-                    ConstantPool.C_Method ref = mConstants.addMethod
-                        (handleType.inventMethod(0, toType.nonHiddenBase(),
-                                                 "invoke", BaseType.from(Object.class)));
-
-                    addOp(new InvokeOp(INVOKEVIRTUAL, 2, ref));
-
-                    return storeToNewVar(toType);
-                }
-
-                ConstantPool.C_Class constant = mConstants.addClass(toType);
-
-                push();
-
-                addOp(new BytecodeOp(CHECKCAST, 0) {
-                    @Override
-                    void appendTo(TheMethodMaker m) {
-                        super.appendTo(m);
-                        m.appendShort(constant.mIndex);
-                    }
-                });
-            } else narrowing: {
-                // Narrowing conversion, or converting boolean to a number.
-
-                BaseType primType = fromType.unbox();
-
-                if (primType == null) {
-                    if (BaseType.from(Number.class).isAssignableFrom(fromType)) {
-                        if (toType != BOOLEAN && toType != CHAR) {
-                            return invoke(toType.name() + "Value");
-                        }
-                    }
-                    if (fromType.equals(BaseType.from(Object.class))) {
-                        LocalVar casted;
-                        if (toType == BOOLEAN) {
-                            casted = cast(Boolean.class);
-                        } else if (toType == CHAR) {
-                            casted = cast(Character.class);
-                        } else {
-                            casted = cast(Number.class);
-                        }
-                        return casted.cast(clazz);
-                    }
-                    throw new IllegalStateException
-                        ("Unsupported conversion: " + fromType.name() + " to " + toType.name());
-                }
-
-                int toTypeCode = toType.typeCode();
-                byte op = 0;
-
-                switch (primType.stackMapCode()) {
-                case SM_INT:
-                    switch (toTypeCode) {
-                    case T_INT: {
-                        push();
-                        break narrowing;
-                    }
-                    case T_BOOLEAN: {
-                        (primType == INT ? this : cast(int.class)).and(1).push();
-                        break narrowing;
-                    }
-                    case T_BYTE:  op = I2B; break;
-                    case T_CHAR:  op = I2C; break;
-                    case T_SHORT: op = I2S; break;
-                    case T_FLOAT: op = I2F; break;
-                    }
-                    break;
-                case SM_FLOAT:
-                    switch (toTypeCode) {
-                    case T_INT:  op = F2I; break;
-                    case T_LONG: op = F2L; break;
-                    }
-                    break;
-                case SM_DOUBLE:
-                    switch (toTypeCode) {
-                    case T_INT:   op = D2I; break;
-                    case T_FLOAT: op = D2F; break;
-                    case T_LONG:  op = D2L; break;
-                    }
-                    break;
-                case SM_LONG:
-                    switch (toTypeCode) {
-                    case T_INT:    op = L2I; break;
-                    case T_FLOAT:  op = L2F; break;
-                    case T_DOUBLE: op = L2D; break;
-                    }
-                    break;
-                }
-
-                if (op == 0) {
-                    switch (toTypeCode) {
-                    case T_BOOLEAN: case T_BYTE: case T_CHAR: case T_SHORT:
-                        break;
-                    case T_LONG: case T_FLOAT: case T_DOUBLE:
-                        if (primType == BOOLEAN) {
-                            break;
-                        }
-                        // fallthrough
-                    default:
-                        throw new IllegalStateException
-                            ("Unsupported conversion: " + fromType.name() + " to " + toType.name());
-                    }
-
-                    return cast(int.class).cast(clazz);
-                }
-
-                push(primType);
-
-                addOp(new BytecodeOp(op, 1) {
-                    @Override
-                    void appendTo(TheMethodMaker m) {
-                        super.appendTo(m);
-                        m.stackPush(toType);
-                    }
-                });
-            }
-
-            return storeToNewVar(toType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar not() {
-            return eq(false);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar and(Object value) {
-            return addLogicalOp("and", IAND, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar or(Object value) {
-            return addLogicalOp("or", IOR, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar xor(Object value) {
-            return addLogicalOp("xor", IXOR, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar shl(Object value) {
-            return addLogicalOp("shift", ISHL, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar shr(Object value) {
-            return addLogicalOp("shift", ISHR, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar ushr(Object value) {
-            return addLogicalOp("shift", IUSHR, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar neg() {
-            return addMathOp("negate", INEG, this, null);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar com() {
-            return addLogicalOp("complement", IXOR, this, -1);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable cmp(Object value) {
-            return addCompareOp("cmp", LCMP, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable cmpl(Object value) {
-            return addCompareOp("cmpl", FCMPL, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable cmpg(Object value) {
-            return addCompareOp("cmpg", FCMPG, this, value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar box() {
-            BaseType type = type().box();
-            push(type);
-            return storeToNewVar(type);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar unbox() {
-            BaseType type = type().unbox();
-            if (type == null) {
-                throw new IllegalStateException("Cannot be unboxed");
-            }
-            push(type);
-            return storeToNewVar(type);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Class<?> boxedType() {
-            BaseType boxed = type().box();
-            return boxed.unbox() != null ? boxed.classType() : null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Class<?> unboxedType() {
-            BaseType unboxed = type().unbox();
-            return unboxed != null ? unboxed.classType() : null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar alength() {
-            arrayCheck();
-            push();
-            addBytecodeOp(ARRAYLENGTH, 0);
-            return storeToNewVar(INT);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar aget(Object index) {
-            byte op = aloadOp();
-            push();
-            addPushOp(INT, index);
-            addBytecodeOp(op, 1);
-            return storeToNewVar(type().elementType());
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void aset(Object index, Object value) {
-            byte op = aloadOp();
-            push();
-            addPushOp(INT, index);
-            addPushOp(type().elementType(), value);
-            addBytecodeOp((byte) (op + (IASTORE - IALOAD)), 3);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private BaseType arrayCheck() throws IllegalStateException {
@@ -5245,153 +3270,48 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         }
 
         private byte aloadOp() {
-            return switch (arrayCheck().elementType().typeCode()) {
-                case T_BOOLEAN, T_BYTE -> BALOAD;
-                case T_CHAR -> CALOAD;
-                case T_SHORT -> SALOAD;
-                case T_INT -> IALOAD;
-                case T_FLOAT -> FALOAD;
-                case T_LONG -> LALOAD;
-                case T_DOUBLE -> DALOAD;
-                default -> AALOAD;
+            return switch(arrayCheck().elementType().typeCode()) {
+                case T_BOOLEAN, T_BYTE ->
+                    BALOAD;
+                case T_CHAR ->
+                    CALOAD;
+                case T_SHORT ->
+                    SALOAD;
+                case T_INT ->
+                    IALOAD;
+                case T_FLOAT ->
+                    FALOAD;
+                case T_LONG ->
+                    LALOAD;
+                case T_DOUBLE ->
+                    DALOAD;
+                default ->
+                    AALOAD;
             };
         }
 
         @Override
         public LocalVar invoke(String name, Object... values) {
-            return doInvoke(invocationType(), this, name, inherit(), values, null, null);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar invoke(String name) {
-            return invoke(name, NO_ARGS);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar invoke(Object retType, String name, Object[] types, Object... values) {
-            BaseType returnType = null;
-            BaseType[] paramTypes = null;
-
-            if (retType != null) {
-                returnType = mClassMaker.typeFrom(retType);
-            }
-
-            if (types != null) {
-                paramTypes = new BaseType[types.length];
-                for (int i=0; i<types.length; i++) {
-                    Object type = types[i];
-                    paramTypes[i] = type == null ? null : mClassMaker.typeFrom(type);
-                }
-            }
-
-            BaseType newReturnType;
-
-            if (name.equals(".new") && (newReturnType = newReturnType(returnType)) != null) {
-                return doNew(newReturnType, values, paramTypes);
-            } else {
-                return doInvoke(invocationType(), this,
-                                name, inherit(), values, returnType, paramTypes);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public ConstantVar methodHandle(Object retType, String name, Object... types) {
-            BaseType returnType = retType == null ? null : mClassMaker.typeFrom(retType);
-
-            BaseType[] paramTypes;
-            if (types == null) {
-                paramTypes = new BaseType[0];
-            } else {
-                paramTypes = new BaseType[types.length];
-                for (int i=0; i<types.length; i++) {
-                    paramTypes[i] = mClassMaker.typeFrom(types[i]);
-                }
-            }
-
-            return methodHandle(returnType, name, paramTypes);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         ConstantVar methodHandle(BaseType returnType, String name, BaseType... paramTypes) {
-            BaseType enclosingType;
-            BaseType.Method method;
-            int kind;
-
-            BaseType newReturnType;
-
-            if (name.equals(".new") && (newReturnType = newReturnType(returnType)) != null) {
-                enclosingType = newReturnType;
-                method = newReturnType.findMethod("<init>", paramTypes, -1, -1, null, paramTypes);
-                kind = REF_newInvokeSpecial;
-            } else {
-                enclosingType = invocationType();
-                if (enclosingType.isPrimitive()) {
-                    enclosingType = enclosingType.box();
-                }
-
-                int inherit = inherit();
-                method = enclosingType.findMethod
-                    (name, paramTypes, inherit, 0, returnType, paramTypes);
-
-                if (method.isStatic()) {
-                    kind = REF_invokeStatic;
-                } else if (enclosingType.isInterface()) {
-                    kind = REF_invokeInterface;
-                } else if (inherit == 0) {
-                    kind = REF_invokeVirtual;
-                } else {
-                    kind = REF_invokeSpecial;
-                }
-            }
-
-            Class<?> clazz = classType();
-            BaseType mhType = BaseType.from(MethodHandle.class);
-
-            ConstantPool.Constant mhConstant;
-
-            if (!isHidden(clazz)) {
-                ConstantPool.C_Method ref = mConstants.addMethod(enclosingType, method);
-                mhConstant = mConstants.addMethodHandle(kind, ref);
-            } else {
-                BaseType classType = BaseType.from(Class.class);
-                BaseType classArrayType = BaseType.from(Class[].class);
-
-                BaseType[] bootParams = {
-                    BaseType.from(MethodHandles.Lookup.class),
-                    BaseType.from(String.class), classType,
-                    INT,           // kind
-                    classType,     // declaringClass
-                    classType,     // returnType
-                    classArrayType // paramTypes
-                };
-
-                ConstantPool.C_Method ref = mConstants.addMethod
-                    (BaseType.from(MethodHandleBootstraps.class).inventMethod
-                     (FLAG_STATIC, mhType, "methodHandle", bootParams));
-
-                ConstantPool.C_MethodHandle bootHandle =
-                    mConstants.addMethodHandle(REF_invokeStatic, ref);
-
-                paramTypes = method.paramTypes();
-                var bootArgs = new ConstantPool.Constant[3 + paramTypes.length];
-
-                bootArgs[0] = mConstants.addInteger(kind);                    // kind
-                bootArgs[1] = addLoadableConstant(null, clazz);               // declaringClass
-                bootArgs[2] = addLoadableConstant(null, method.returnType()); // returnType
-
-                for (int i=0; i<paramTypes.length; i++) {
-                    bootArgs[3 + i] = addLoadableConstant(null, paramTypes[i]);
-                }
-
-                if (kind == REF_newInvokeSpecial) {
-                    // The name isn't needed, and ".new" is illegal.
-                    name = "_";
-                }
-
-                mhConstant = mConstants.addDynamicConstant
-                    (mClassMaker.addBootstrapMethod(bootHandle, bootArgs), name, mhType);
-            }
-
-            return new ConstantVar(mhType, mhConstant);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private BaseType newReturnType(BaseType returnType) {
@@ -5403,37 +3323,33 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * Called to supply the object type for method invocation.
          */
         BaseType invocationType() {
-            return type();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * Called to supply the inherit option for method invocation. See doInvoke.
          */
         int inherit() {
-            // 0: can invoke inherited method
-            return 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Bootstrap indy(String name, Object... args) {
-            return bootstrap(false, name, args);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Bootstrap condy(String name, Object... args) {
-            return bootstrap(true, name, args);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private Bootstrap bootstrap(boolean condy, String name, Object... args) {
             var types = new BaseType[3 + args.length];
-
             types[0] = BaseType.from(MethodHandles.Lookup.class);
             types[1] = BaseType.from(String.class);
             types[2] = BaseType.from(condy ? Class.class : MethodType.class);
-
-            for (int i=0; i<args.length; i++) {
+            for (int i = 0; i < args.length; i++) {
                 Object arg = args[i];
-
                 BaseType type;
                 if (arg == null) {
                     type = Null.THE;
@@ -5448,65 +3364,50 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                         type = mClassMaker.typeFrom(arg.getClass());
                     }
                 }
-
                 types[3 + i] = type;
             }
-
             BaseType thisType = type();
             BaseType.Method bootstrap = thisType.findMethod(name, types, 0, 1, null, null);
-
             ConstantPool.C_Method ref = mConstants.addMethod(thisType, bootstrap);
-            ConstantPool.C_MethodHandle bootHandle =
-                mConstants.addMethodHandle(REF_invokeStatic, ref);
-
+            ConstantPool.C_MethodHandle bootHandle = mConstants.addMethodHandle(REF_invokeStatic, ref);
             BaseType[] bootTypes = bootstrap.paramTypes();
             var bootArgs = new ConstantPool.Constant[args.length];
-
             if (!bootstrap.isVarargs()) {
-                for (int i=0; i<args.length; i++) {
+                for (int i = 0; i < args.length; i++) {
                     // +3 to skip these: Lookup caller, String name, and MethodType type
                     bootArgs[i] = addLoadableConstant(bootTypes[i + 3], args[i]);
                 }
             } else {
                 // Up to +3 to skip these: Lookup caller, String name, and MethodType type
                 final int skip = Math.min(3, bootTypes.length - 1);
-
                 int i = skip;
                 for (; i < bootTypes.length - 1; i++) {
                     bootArgs[i - skip] = addLoadableConstant(bootTypes[i], args[i - skip]);
                 }
-
                 // Remaining args are passed as varargs.
                 BaseType varargType = bootTypes[i].elementType();
-
                 i -= skip;
                 for (; i < args.length; i++) {
                     bootArgs[i] = addLoadableConstant(varargType, args[i]);
                 }
             }
-
             int bi = mClassMaker.addBootstrapMethod(bootHandle, bootArgs);
-
             return new BootstrapImpl(bi, condy);
         }
 
         @Override
         public void throw_() {
-            if (!BaseType.from(Throwable.class).isAssignableFrom(type())) {
-                throw new IllegalStateException("Non-throwable type: " + type().name());
-            }
-            push();
-            addBytecodeOp(ATHROW, 1);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void monitorEnter() {
-            monitor(MONITORENTER);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void monitorExit() {
-            monitor(MONITOREXIT);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private void monitor(byte op) {
@@ -5519,19 +3420,17 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public void synchronized_(Runnable body) {
-            monitorEnter();
-            Label start = label().here();
-            body.run();
-            finally_(start, this::monitorExit);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public TheMethodMaker methodMaker() {
-            return TheMethodMaker.this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     class LocalVar extends OwnedVar implements Variable, Comparable<LocalVar> {
+
         final BaseType mType;
 
         int mSlot = -1;
@@ -5548,11 +3447,11 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public int compareTo(LocalVar other) {
-            return Integer.compare(mSlot, other.mSlot);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         int slotWidth() {
-            return mType.slotWidth();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
@@ -5561,97 +3460,62 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * @return SM code at byte 0; additional bytes are filled in for object types
          */
         int smCode() {
-            int code = mType.stackMapCode();
-            if (code == SM_OBJECT) {
-                code |= (mConstants.addClass(mType.nonHiddenBase()).mIndex << 8);
-            }
-            return code;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseType type() {
-            return mType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void push() {
-            addOp(new PushVarOp(this));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void adjustPushCount(int amt) {
-            mPushCount += amt;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String name() {
-            return mName;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar name(String name) {
-            Objects.requireNonNull(name);
-            if (mName != null) {
-                throw new IllegalStateException("Already named");
-            }
-            mName = name;
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable signature(Object... components) {
-            mSignature = Attributed.fullSignature(components);
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar set(Object value) {
-            addPushOp(mType, value);
-            addStoreOp(this);
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void addStoreConstantOp(ExplicitConstantOp op) {
-            addOp(op);
-            addStoreOp(this);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void inc(Object value) {
-            if (mType == INT
-                && (value instanceof Long || value instanceof Integer
-                    || value instanceof Byte || value instanceof Short))
-            {
-                long amount = ((Number) value).longValue();
-                if (-32768 <= amount && amount < 32768) {
-                    addOp(new IncOp(this, (int) amount));
-                    return;
-                }
-            }
-
-            set(add(value));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void dec(Object value) {
-            if (mType == INT
-                && (value instanceof Long || value instanceof Integer
-                    || value instanceof Byte || value instanceof Short))
-            {
-                long amount = -((Number) value).longValue();
-                if (-32768 <= amount && amount < 32768) {
-                    addOp(new IncOp(this, (int) amount));
-                    return;
-                }
-            }
-
-            set(sub(value));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseFieldVar field(String name) {
-            return TheMethodMaker.this.field(this, name);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -5659,6 +3523,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Method parameter variable.
      */
     class ParamVar extends LocalVar implements Parameter {
+
         private final int mIndex;
 
         ParamVar(BaseType type, int index) {
@@ -5670,45 +3535,36 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * Needed for StackMapTable. Returns the SM code at the start of the method.
          */
         int smCodeInit() {
-            return smCode();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         int paramIndex() {
-            int index = mIndex;
-            if (mThisVar != null) {
-                index--;
-            }
-            return index;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public ParamVar name(String name) {
-            super.name(name);
-            if (this != mThisVar) {
-                mparams().setName(paramIndex(), mConstants.addUTF8(name));
-            }
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public ParamVar signature(Object... components) {
-            super.signature(components);
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Parameter final_() {
-            return addFlag(Modifier.FINAL);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Parameter synthetic() {
-            return addFlag(0x1000);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Parameter mandated() {
-            return addFlag(0x8000);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private Parameter addFlag(int flag) {
@@ -5720,7 +3576,6 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         private Attribute.MethodParameters mparams() {
             Attribute.MethodParameters mparams = mMethodParameters;
-
             if (mparams == null) {
                 int numParams = mParams.length;
                 if (mThisVar != null) {
@@ -5730,40 +3585,12 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                 mMethodParameters = mparams;
                 addAttribute(mparams);
             }
-
             return mparams;
         }
 
         @Override
         public AnnotationMaker addAnnotation(Object annotationType, boolean visible) {
-            var thisVar = mThisVar;
-            if (this == thisVar) {
-                return super.addAnnotation(annotationType, visible);
-            }
-
-            Attribute.ParameterAnnotations[] set = mParameterAnnotationsSet;
-
-            if (set == null) {
-                mParameterAnnotationsSet = set = new Attribute.ParameterAnnotations[2];
-            }
-
-            int which = visible ? 0 : 1;
-            Attribute.ParameterAnnotations annotations = set[which];
-
-            if (annotations == null) {
-                int numParams = mParams.length;
-                if (thisVar != null) {
-                    numParams--;
-                }
-                annotations = new Attribute.ParameterAnnotations(mConstants, visible, numParams);
-                set[which] = annotations;
-                addAttribute(annotations);
-            }
-
-            var maker = new TheAnnotationMaker(mClassMaker, annotationType);
-            annotations.forParam(paramIndex()).add(maker);
-
-            return maker;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -5771,6 +3598,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Unmodifiable variable which refers to a constant.
      */
     class ConstantVar extends LocalVar {
+
         final ConstantPool.Constant mConstant;
 
         ConstantVar(BaseType type, ConstantPool.Constant constant) {
@@ -5780,50 +3608,43 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public LocalVar set(Object value) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable setExact(Object value) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void inc(Object value) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void dec(Object value) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         /**
          * @throws IllegalArgumentException if the constant isn't defined in the same ClassMaker
          */
         ConstantPool.Constant obtain(TheMethodMaker mm) {
-            if (mm.mClassMaker == TheMethodMaker.this.mClassMaker) {
-                return mConstant;
-            }
-            throw new IllegalArgumentException("Unknown constant");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         boolean tryPushTo(TheMethodMaker mm) {
-            if (mClassMaker == mm.mClassMaker) {
-                pushTo(mm);
-                return true;
-            }
-            return false;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void push() {
-            pushTo(TheMethodMaker.this);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void pushTo(TheMethodMaker mm) {
-            mm.addExplicitConstantOp(mConstant, mType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -5831,13 +3652,14 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Special variable which refers to the enclosing class.
      */
     final class ClassVar extends ConstantVar {
+
         ClassVar(BaseType type) {
             super(type, mClassMaker.mThisClass);
         }
 
         @Override
         public LocalVar name(String name) {
-            throw new IllegalStateException("Already named");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -5851,6 +3673,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * store to a local variable first. They cannot leave results on the stack.
      */
     final class NewVar extends LocalVar {
+
         private final int mNewOffset;
 
         NewVar(BaseType type, int newOffset) {
@@ -5860,7 +3683,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         int smCode() {
-            return SM_UNINIT | (mNewOffset << 8);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -5868,6 +3691,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Special variable which represents "this" inside a constructor.
      */
     final class InitThisVar extends ParamVar {
+
         private int mSmCode;
 
         InitThisVar(BaseType type) {
@@ -5877,91 +3701,89 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         int smCode() {
-            return mSmCode;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int smCodeInit() {
-            return SM_UNINIT_THIS;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void ready() {
-            if (mSmCode != SM_UNINIT_THIS) {
-                throw finishFail("Super or this constructor invoked multiple times");
-            }
-            mSmCode = super.smCode();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     class SuperVar extends OwnedVar {
+
         @Override
         public BaseType type() {
-            return mClassMaker.superTypeNonNull();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void push() {
-            this_().push();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void adjustPushCount(int amt) {
-            this_().adjustPushCount(amt);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String name() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar name(String name) {
-            throw new IllegalStateException("Already named");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable signature(Object... components) {
-            throw new IllegalStateException("Cannot define a signature");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar set(Object value) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void addStoreConstantOp(ExplicitConstantOp op) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void inc(Object value) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void dec(Object value) {
-            throw new IllegalStateException("Unmodifiable variable");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public FieldVar field(String name) {
-            return TheMethodMaker.this.field(type(), name);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         BaseType invocationType() {
-            return mClassMaker.type();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int inherit() {
-            // 1: can only invoke super class method
-            return 1;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     final class IfaceSuperVar extends SuperVar {
+
         private final BaseType mSuperType;
 
         IfaceSuperVar(BaseType superType) {
@@ -5970,218 +3792,217 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public BaseType type() {
-            return mSuperType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         BaseType invocationType() {
-            return mSuperType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         int inherit() {
-            // 0: can invoke inherited method
-            return 0;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     abstract class BaseFieldVar extends OwnedVar implements Field {
+
         @Override
         public void switch_(Label defaultLabel, String[] cases, Label... labels) {
-            get().switch_(defaultLabel, cases, labels);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void switch_(Label defaultLabel, Enum<?>[] cases, Label... labels) {
-            get().switch_(defaultLabel, cases, labels);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void switch_(Label defaultLabel, Object[] cases, Label... labels) {
-            get().switch_(defaultLabel, cases, labels);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void inc(Object value) {
-            set(add(value));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void dec(Object value) {
-            set(sub(value));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Field field(String name) {
-            return get().field(name);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void synchronized_(Runnable body) {
-            get().synchronized_(body);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar getPlain() {
-            return vhGet("get");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void setPlain(Object value) {
-            vhSet("set", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar getOpaque() {
-            return vhGet("getOpaque");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void setOpaque(Object value) {
-            vhSet("setOpaque", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar getAcquire() {
-            return vhGet("getAcquire");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void setRelease(Object value) {
-            vhSet("setRelease", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar getVolatile() {
-            return vhGet("getVolatile");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public void setVolatile(Object value) {
-            vhSet("setVolatile", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable compareAndSet(Object expectedValue, Object newValue) {
-            return vhCas("compareAndSet", BOOLEAN, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable compareAndExchange(Object expectedValue, Object newValue) {
-            return vhCas("compareAndExchange", null, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable compareAndExchangeAcquire(Object expectedValue, Object newValue) {
-            return vhCas("compareAndExchangeAcquire", null, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable compareAndExchangeRelease(Object expectedValue, Object newValue) {
-            return vhCas("compareAndExchangeRelease", null, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable weakCompareAndSetPlain(Object expectedValue, Object newValue) {
-            return vhCas("weakCompareAndSetPlain", BOOLEAN, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable weakCompareAndSet(Object expectedValue, Object newValue) {
-            return vhCas("weakCompareAndSet", BOOLEAN, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable weakCompareAndSetAcquire(Object expectedValue, Object newValue) {
-            return vhCas("weakCompareAndSetAcquire", BOOLEAN, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable weakCompareAndSetRelease(Object expectedValue, Object newValue) {
-            return vhCas("weakCompareAndSetRelease", BOOLEAN, expectedValue, newValue);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndSet(Object value) {
-            return vhGas("getAndSet", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndSetAcquire(Object value) {
-            return vhGas("getAndSetAcquire", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndSetRelease(Object value) {
-            return vhGas("getAndSetRelease", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndAdd(Object value) {
-            return vhGas("getAndAdd", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndAddAcquire(Object value) {
-            return vhGas("getAndAddAcquire", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndAddRelease(Object value) {
-            return vhGas("getAndAddRelease", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseOr(Object value) {
-            return vhGas("getAndBitwiseOr", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseOrAcquire(Object value) {
-            return vhGas("getAndBitwiseOrAcquire", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseOrRelease(Object value) {
-            return vhGas("getAndBitwiseOrRelease", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseAnd(Object value) {
-            return vhGas("getAndBitwiseAnd", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseAndAcquire(Object value) {
-            return vhGas("getAndBitwiseAndAcquire", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseAndRelease(Object value) {
-            return vhGas("getAndBitwiseAndRelease", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseXor(Object value) {
-            return vhGas("getAndBitwiseXor", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseXorAcquire(Object value) {
-            return vhGas("getAndBitwiseXorAcquire", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable getAndBitwiseXorRelease(Object value) {
-            return vhGas("getAndBitwiseXorRelease", value);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         abstract LocalVar vhGet(String name);
 
         abstract void vhSet(String name, Object value);
 
-        abstract LocalVar vhCas(String name, BaseType retType,
-                                Object expectedValue, Object newValue);
+        abstract LocalVar vhCas(String name, BaseType retType, Object expectedValue, Object newValue);
 
         abstract LocalVar vhGas(String name, Object value);
     }
@@ -6190,7 +4011,9 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Normal static or instance field.
      */
     final class FieldVar extends BaseFieldVar {
+
         final LocalVar mInstance;
+
         final ConstantPool.C_Field mFieldRef;
 
         private ConstantPool.C_Dynamic mVarHandle;
@@ -6208,7 +4031,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * if the enclosing class is hidden.
          */
         BaseFieldVar access() {
-            return !isHidden(enclosingClass()) ? this : toHandleVar();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private Class enclosingClass() {
@@ -6218,84 +4041,59 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         private HandleVar toHandleVar() {
             BaseType[] coordinateTypes;
             Object[] coordinates;
-
             if (mInstance == null) {
                 coordinateTypes = new BaseType[0];
                 coordinates = NO_ARGS;
             } else {
-                coordinateTypes = new BaseType[] {BaseType.from(Object.class)};
-                coordinates = new Object[] {mInstance};
+                coordinateTypes = new BaseType[] { BaseType.from(Object.class) };
+                coordinates = new Object[] { mInstance };
             }
-
             return new HandleVar(varHandle(), type(), coordinateTypes, coordinates);
         }
 
         @Override
         public BaseType type() {
-            return mFieldRef.mField.type();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String name() {
-            return mFieldRef.mField.name();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public BaseFieldVar set(Object value) {
-            addBeginStoreFieldOp();
-            addPushOp(type(), value);
-            addFinishStoreFieldOp();
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public ConstantVar varHandle() {
-            BaseType vhType = BaseType.from(VarHandle.class);
-            return new ConstantVar(vhType, vh(vhType));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public ConstantVar methodHandleSet() {
-            int kind = mInstance == null ? REF_putStatic : REF_putField;
-            return new ConstantVar(BaseType.from(MethodHandle.class),
-                                   mConstants.addMethodHandle(kind, mFieldRef));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public ConstantVar methodHandleGet() {
-            int kind = mInstance == null ? REF_getStatic : REF_getField;
-            return new ConstantVar(BaseType.from(MethodHandle.class),
-                                   mConstants.addMethodHandle(kind, mFieldRef));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void push() {
-            byte op;
-            int stackPop;
-            if (mInstance == null) {
-                op = GETSTATIC;
-                stackPop = 0;
-            } else {
-                addPushOp(null, mInstance);
-                op = GETFIELD;
-                stackPop = 1;
-            }
-
-            addOp(new FieldOp(op, stackPop, mFieldRef));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void adjustPushCount(int amt) {
-            if (mInstance != null) {
-                mInstance.adjustPushCount(amt);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void addStoreConstantOp(ExplicitConstantOp op) {
-            addBeginStoreFieldOp();
-            addOp(op);
-            addFinishStoreFieldOp();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private void addBeginStoreFieldOp() {
@@ -6314,107 +4112,27 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
                 op = PUTFIELD;
                 stackPop = 2;
             }
-
             addOp(new FieldOp(op, stackPop, mFieldRef));
         }
 
         @Override
         LocalVar vhGet(String name) {
-            BaseType thisType = type();
-            BaseType vhType = pushVarHandle();
-
-            int stackPop;
-            BaseType.Method method;
-            if (mInstance == null) {
-                stackPop = 1;
-                method = vhType.inventMethod(0, thisType, name);
-            } else {
-                stackPop = 2;
-                addOp(new PushVarOp(mInstance));
-                method = vhType.inventMethod(0, thisType, name, mInstance.type());
-            }
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, stackPop, ref));
-
-            return storeToNewVar(thisType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void vhSet(String name, Object value) {
-            BaseType thisType = type();
-            BaseType vhType = pushVarHandle();
-
-            int stackPop;
-            BaseType.Method method;
-            if (mInstance == null) {
-                stackPop = 2;
-                addPushOp(thisType, value);
-                method = vhType.inventMethod(0, VOID, name, thisType);
-            } else {
-                stackPop = 3;
-                addOp(new PushVarOp(mInstance));
-                addPushOp(thisType, value);
-                method = vhType.inventMethod(0, VOID, name, mInstance.type(), thisType);
-            }
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, stackPop, ref));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         LocalVar vhCas(String name, BaseType retType, Object expectedValue, Object newValue) {
-            BaseType thisType = type();
-            BaseType vhType = pushVarHandle();
-
-            if (retType == null) {
-                retType = thisType;
-            }
-
-            int stackPop;
-            BaseType.Method method;
-            if (mInstance == null) {
-                stackPop = 3;
-                addPushOp(thisType, expectedValue);
-                addPushOp(thisType, newValue);
-                method = vhType.inventMethod(0, retType, name, thisType, thisType);
-            } else {
-                stackPop = 4;
-                addOp(new PushVarOp(mInstance));
-                addPushOp(thisType, expectedValue);
-                addPushOp(thisType, newValue);
-                method = vhType.inventMethod
-                    (0, retType, name, mInstance.type(), thisType, thisType);
-            }
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, stackPop, ref));
-
-            return storeToNewVar(retType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         LocalVar vhGas(String name, Object value) {
-            BaseType thisType = type();
-            BaseType vhType = pushVarHandle();
-
-            int stackPop;
-            BaseType.Method method;
-            if (mInstance == null) {
-                stackPop = 2;
-                addPushOp(thisType, value);
-                method = vhType.inventMethod(0, thisType, name, thisType);
-            } else {
-                stackPop = 3;
-                addOp(new PushVarOp(mInstance));
-                addPushOp(thisType, value);
-                method = vhType.inventMethod(0, thisType, name, mInstance.type(), thisType);
-            }
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, stackPop, ref));
-
-            return storeToNewVar(thisType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private BaseType pushVarHandle() {
@@ -6426,39 +4144,20 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
         private ConstantPool.C_Dynamic vh(BaseType vhType) {
             if (mVarHandle == null) {
                 BaseType classType = BaseType.from(Class.class);
-
-                BaseType[] bootParams = {
-                    BaseType.from(MethodHandles.Lookup.class),
-                    BaseType.from(String.class), classType, classType, classType
-                };
-
+                BaseType[] bootParams = { BaseType.from(MethodHandles.Lookup.class), BaseType.from(String.class), classType, classType, classType };
                 String bootName = mInstance == null ? "staticFieldVarHandle" : "fieldVarHandle";
-
-                ConstantPool.C_Method ref = mConstants.addMethod
-                    (BaseType.from(ConstantBootstraps.class).inventMethod
-                     (FLAG_STATIC, vhType, bootName, bootParams));
-
-                ConstantPool.C_MethodHandle bootHandle =
-                    mConstants.addMethodHandle(REF_invokeStatic, ref);
-
+                ConstantPool.C_Method ref = mConstants.addMethod(BaseType.from(ConstantBootstraps.class).inventMethod(FLAG_STATIC, vhType, bootName, bootParams));
+                ConstantPool.C_MethodHandle bootHandle = mConstants.addMethodHandle(REF_invokeStatic, ref);
                 ConstantPool.Constant enclosingClassConstant;
-
                 Class enclosingClass = enclosingClass();
                 if (!isHidden(enclosingClass)) {
                     enclosingClassConstant = mFieldRef.mClass;
                 } else {
                     enclosingClassConstant = addLoadableConstant(classType, enclosingClass);
                 }
-
-                ConstantPool.Constant[] bootArgs = {
-                    enclosingClassConstant, addLoadableConstant(null, mFieldRef.mField.type())
-                };
-
-                mVarHandle = mConstants.addDynamicConstant
-                    (mClassMaker.addBootstrapMethod(bootHandle, bootArgs),
-                     mFieldRef.mNameAndType.mName, vhType);
+                ConstantPool.Constant[] bootArgs = { enclosingClassConstant, addLoadableConstant(null, mFieldRef.mField.type()) };
+                mVarHandle = mConstants.addDynamicConstant(mClassMaker.addBootstrapMethod(bootHandle, bootArgs), mFieldRef.mNameAndType.mName, vhType);
             }
-
             return mVarHandle;
         }
     }
@@ -6467,9 +4166,13 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
      * Pseudo field which accesses a VarHandle.
      */
     final class HandleVar extends BaseFieldVar {
+
         private final LocalVar mHandleVar;
+
         private final BaseType mType;
+
         private final BaseType[] mCoordinateTypes;
+
         private final Object[] mCoordinates;
 
         private Variable mHandleGet, mHandleSet;
@@ -6479,9 +4182,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
          * @param type VarHandle.varType
          * @param coordinates variables and constants
          */
-        HandleVar(LocalVar handleVar, BaseType type,
-                  BaseType[] coordinateTypes, Object[] coordinates)
-        {
+        HandleVar(LocalVar handleVar, BaseType type, BaseType[] coordinateTypes, Object[] coordinates) {
             mHandleVar = handleVar;
             mType = type;
             mCoordinateTypes = coordinateTypes;
@@ -6490,165 +4191,83 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public BaseType type() {
-            return mType;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public String name() {
-            return null;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public LocalVar get() {
-            return getPlain();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public HandleVar set(Object value) {
-            setPlain(value);
-            return this;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable varHandle() {
-            // Return a new variable each time because it can be modified.
-            return mHandleVar.get();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable methodHandleGet() {
-            if (mHandleGet == null) {
-                mHandleGet = mHandleVar.invoke("toMethodHandle", VarHandle.AccessMode.GET);
-            }
-            // Return a new variable each time because it can be modified.
-            return mHandleGet.get();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public Variable methodHandleSet() {
-            if (mHandleSet == null) {
-                mHandleSet = mHandleVar.invoke("toMethodHandle", VarHandle.AccessMode.SET);
-            }
-            // Return a new variable each time because it can be modified.
-            return mHandleSet.get();
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void push() {
-            vhPush("get");
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void adjustPushCount(int amt) {
-            mHandleVar.adjustPushCount(amt);
-            for (Object coordinate : mCoordinates) {
-                TheMethodMaker.adjustPushCount(coordinate, amt);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void addStoreConstantOp(ExplicitConstantOp op) {
-            vhSet("set", op);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         LocalVar vhGet(String name) {
-            vhPush(name);
-            return storeToNewVar(mType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         void vhPush(String name) {
-            mHandleVar.push();
-
-            for (int i=0; i<mCoordinates.length; i++) {
-                addPushOp(mCoordinateTypes[i], mCoordinates[i]);
-            }
-
-            BaseType vhType = mHandleVar.type();
-            BaseType.Method method = vhType.inventMethod(0, mType, name, mCoordinateTypes);
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, 1 + mCoordinates.length, ref));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         void vhSet(String name, Object value) {
-            mHandleVar.push();
-
-            BaseType[] allTypes = new BaseType[mCoordinateTypes.length + 1];
-
-            int i = 0;
-            for (; i<mCoordinates.length; i++) {
-                allTypes[i] = addPushOp(mCoordinateTypes[i], mCoordinates[i]);
-            }
-
-            if (value instanceof ExplicitConstantOp op) {
-                allTypes[i] = mType;
-                addOp(op);
-            } else {
-                allTypes[i] = addPushOp(mType, value);
-            }
-
-            BaseType vhType = mHandleVar.type();
-            BaseType.Method method = vhType.inventMethod(0, VOID, name, allTypes);
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, 2 + mCoordinates.length, ref));
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         LocalVar vhCas(String name, BaseType retType, Object expectedValue, Object newValue) {
-            mHandleVar.push();
-
-            BaseType[] allTypes = new BaseType[mCoordinateTypes.length + 2];
-
-            int i = 0;
-            for (; i<mCoordinates.length; i++) {
-                allTypes[i] = addPushOp(mCoordinateTypes[i], mCoordinates[i]);
-            }
-
-            allTypes[i++] = addPushOp(mType, expectedValue);
-            allTypes[i] = addPushOp(mType, newValue);
-
-            BaseType vhType = mHandleVar.type();
-
-            if (retType == null) {
-                retType = mType;
-            }
-
-            BaseType.Method method = vhType.inventMethod(0, retType, name, allTypes);
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, 3 + mCoordinates.length, ref));
-
-            return storeToNewVar(retType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         LocalVar vhGas(String name, Object value) {
-            mHandleVar.push();
-
-            BaseType[] allTypes = new BaseType[mCoordinateTypes.length + 1];
-
-            int i = 0;
-            for (; i<mCoordinates.length; i++) {
-                allTypes[i] = addPushOp(mCoordinateTypes[i], mCoordinates[i]);
-            }
-
-            allTypes[i] = addPushOp(mType, value);
-
-            BaseType vhType = mHandleVar.type();
-            BaseType.Method method = vhType.inventMethod(0, mType, name, allTypes);
-
-            ConstantPool.C_Method ref = mConstants.addMethod(method);
-            addOp(new InvokeOp(INVOKEVIRTUAL, 2 + mCoordinates.length, ref));
-
-            return storeToNewVar(mType);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     final class BootstrapImpl implements Bootstrap {
+
         final int mBootstrapIndex;
+
         final boolean mCondy;
 
         BootstrapImpl(int bi, boolean condy) {
@@ -6658,44 +4277,7 @@ class TheMethodMaker extends ClassMember implements MethodMaker {
 
         @Override
         public LocalVar invoke(Object retType, String name, Object[] types, Object... values) {
-            int length = values == null ? 0 : values.length;
-
-            if (mCondy) {
-                if ((types != null && types.length != 0) || length != 0) {
-                    throw new IllegalStateException("Dynamic constant has no parameters");
-                }
-
-                if (retType == null) {
-                    throw unsupportedConstant(null);
-                }
-
-                BaseType returnType = mClassMaker.typeFrom(retType);
-
-                ConstantPool.C_Dynamic dynamic = mConstants
-                    .addDynamicConstant(mBootstrapIndex, name, returnType);
-
-                return new ConstantVar(returnType, dynamic);
-            } else {
-                if (types != null && types.length != length) {
-                    throw new IllegalArgumentException("Mismatched parameter types and values");
-                }
-
-                BaseType[] paramTypes = new BaseType[length];
-                for (int i=0; i<paramTypes.length; i++) {
-                    BaseType type = types == null ? null : mClassMaker.typeFrom(types[i]);
-                    paramTypes[i] = addPushOp(type, values[i]);
-                }
-
-                BaseType returnType = retType == null ? VOID : mClassMaker.typeFrom(retType);
-                String desc = BaseType.makeDescriptor(returnType, paramTypes);
-
-                ConstantPool.C_Dynamic dynamic = mConstants
-                    .addInvokeDynamic(mBootstrapIndex, name, desc);
-
-                addOp(new InvokeDynamicOp(length, dynamic, returnType));
-
-                return returnType == VOID ? null : storeToNewVar(returnType);
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 }

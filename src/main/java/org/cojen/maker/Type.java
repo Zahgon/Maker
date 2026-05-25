@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 /**
@@ -22,11 +21,12 @@ package org.cojen.maker;
  * @author Brian S. O'Neill
  */
 public interface Type {
+
     /**
      * Return a Type corresponding to the given Class.
      */
     static Type from(Class<?> clazz) {
-        return BaseType.from(clazz);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -35,7 +35,7 @@ public interface Type {
      * @param str class name or type descriptor
      */
     static Type from(String str) {
-        return BaseType.from(null, str);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -46,7 +46,7 @@ public interface Type {
      * @param loader can be null to use the bootstrap ClassLoader
      */
     static Type from(String str, ClassLoader loader) {
-        return BaseType.from(loader, str);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -56,7 +56,7 @@ public interface Type {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     static Type from(Object obj) {
-        return BaseType.from(null, obj);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -68,7 +68,7 @@ public interface Type {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     static Type from(Object obj, ClassLoader loader) {
-        return BaseType.from(loader, obj);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**

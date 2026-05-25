@@ -13,18 +13,14 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.io.OutputStream;
 import java.io.IOException;
-
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
-
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-
 import java.util.Set;
 
 /**
@@ -34,11 +30,12 @@ import java.util.Set;
  * @see #begin
  */
 public interface ClassMaker extends Maker {
+
     /**
      * Begin defining a class with an automatically assigned name.
      */
     static ClassMaker begin() {
-        return begin(null, null, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -48,7 +45,7 @@ public interface ClassMaker extends Maker {
      * @param className fully qualified class name; pass null to automatically assign a name
      */
     static ClassMaker begin(String className) {
-        return begin(className, null, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -59,7 +56,7 @@ public interface ClassMaker extends Maker {
      * @param parentLoader parent class loader; pass null to use default
      */
     static ClassMaker begin(String className, ClassLoader parentLoader) {
-        return begin(className, parentLoader, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -71,7 +68,7 @@ public interface ClassMaker extends Maker {
      * @param key an opaque key used for creating distinct class loaders; can be null
      */
     static ClassMaker begin(String className, ClassLoader parentLoader, Object key) {
-        return TheClassMaker.begin(false, className, false, parentLoader, key, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -82,12 +79,7 @@ public interface ClassMaker extends Maker {
      * @param lookup finish loading the class using this lookup object
      */
     static ClassMaker begin(String className, MethodHandles.Lookup lookup) {
-        Class<?> clazz = lookup.lookupClass();
-        if (className == null) {
-            className = clazz.getName();
-        }
-        ClassLoader loader = clazz.getClassLoader();
-        return TheClassMaker.begin(false, className, false, loader, null, lookup);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -98,7 +90,7 @@ public interface ClassMaker extends Maker {
      * @param key an opaque key used for creating distinct class loaders; can be null
      */
     static ClassMaker beginExplicit(String className, ClassLoader parentLoader, Object key) {
-        return TheClassMaker.begin(false, className, true, parentLoader, key, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -108,8 +100,7 @@ public interface ClassMaker extends Maker {
      * @param lookup finish loading the class using this lookup object
      */
     static ClassMaker beginExplicit(String className, MethodHandles.Lookup lookup) {
-        ClassLoader loader = lookup.lookupClass().getClassLoader();
-        return TheClassMaker.begin(false, className, true, loader, null, lookup);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -122,7 +113,7 @@ public interface ClassMaker extends Maker {
      * @see #finishTo
      */
     static ClassMaker beginExternal(String className) {
-        return TheClassMaker.begin(true, className, true, null, null, null);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -150,7 +141,7 @@ public interface ClassMaker extends Maker {
      */
     @Override
     default String name() {
-        return type().name();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -287,7 +278,7 @@ public interface ClassMaker extends Maker {
      * @hidden
      */
     default MethodMaker addMethod(Object retType, String name) {
-        return addMethod(retType, name, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -297,7 +288,7 @@ public interface ClassMaker extends Maker {
      * @throws IllegalStateException if method is already defined
      */
     default MethodMaker addMethod(String name, MethodType type) {
-        return addMethod(type.returnType(), name, (Object[]) type.parameterArray());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -307,7 +298,7 @@ public interface ClassMaker extends Maker {
      * @throws IllegalStateException if method is already defined
      */
     default MethodMaker addMethod(String name, MethodTypeDesc desc) {
-        return addMethod(desc.returnType(), name, (Object[]) desc.parameterArray());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -324,7 +315,7 @@ public interface ClassMaker extends Maker {
      * @hidden
      */
     default MethodMaker addConstructor() {
-        return addConstructor(BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -335,10 +326,7 @@ public interface ClassMaker extends Maker {
      * @throws IllegalStateException if constructor is already defined
      */
     default MethodMaker addConstructor(MethodType type) {
-        if (type.returnType() != void.class) {
-            throw new IllegalArgumentException();
-        }
-        return addConstructor((Object[]) type.parameterArray());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -349,10 +337,7 @@ public interface ClassMaker extends Maker {
      * @throws IllegalStateException if constructor is already defined
      */
     default MethodMaker addConstructor(MethodTypeDesc desc) {
-        if (!ConstantDescs.CD_void.equals(desc.returnType())) {
-            throw new IllegalArgumentException();
-        }
-        return addConstructor((Object[]) desc.parameterArray());
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -415,14 +400,7 @@ public interface ClassMaker extends Maker {
      * @throws IllegalArgumentException if the given dimensions is less than 1 or greater than 255
      */
     default Type arrayType(int dimensions) {
-        if (dimensions < 1 || dimensions > 255) {
-            throw new IllegalArgumentException();
-        }
-        Type type = type();
-        do {
-            type = type.asArray();
-        } while (--dimensions > 0);
-        return type;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**

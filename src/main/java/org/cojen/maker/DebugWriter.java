@@ -13,14 +13,11 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.io.File;
 import java.io.FileOutputStream;
-
 import java.lang.reflect.Modifier;
-
 import java.util.Set;
 
 /**
@@ -29,6 +26,7 @@ import java.util.Set;
  * @author Brian S O'Neill
  */
 class DebugWriter {
+
     private static int counter;
 
     private static synchronized int next() {
@@ -36,29 +34,6 @@ class DebugWriter {
     }
 
     static void write(TheClassMaker cm, byte[] bytes) {
-        String className = cm.name();
-        File file = new File("ClassMaker/" + className + '(' + next() + ").class");
-        try {
-            File tempDir = new File(System.getProperty("java.io.tmpdir"));
-            file = new File(tempDir, file.getPath());
-            file.getParentFile().mkdirs();
-
-            var msg = new StringBuilder("ClassMaker writing to ").append(file);
-
-            if (!Modifier.isAbstract(cm.mModifiers)) {
-                Set<String> unimplemented = cm.unimplementedMethods();
-                if (!unimplemented.isEmpty()) {
-                    msg.append("; unimplemented methods: ").append(unimplemented);
-                }
-            }
-
-            System.out.println(msg);
-
-            try (var out = new FileOutputStream(file)) {
-                out.write(bytes);
-            }
-        } catch (Exception e) {
-            e.printStackTrace(System.out);
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 }

@@ -13,16 +13,13 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-
 import java.lang.reflect.InvocationTargetException;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -35,105 +32,20 @@ import java.util.Objects;
  * @hidden
  */
 public final class Switcher {
+
     // Accessed by tests.
     static boolean NO_SWITCH_BOOTSTRAPS;
 
-    static void switchString(MethodMaker mm, Variable condition,
-                             Label defaultLabel, String[] keys, Label... labels)
-    {
-        if (condition.classType() != String.class) {
-            throw new IllegalStateException("Not switching on a String type");
-        }
-
-        checkArgs(keys, labels);
-
-        doSwitchObject(false, false, mm, condition, defaultLabel, keys, labels);
+    static void switchString(MethodMaker mm, Variable condition, Label defaultLabel, String[] keys, Label... labels) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
-    static void switchEnum(boolean external, MethodMaker mm, Variable condition,
-                           Label defaultLabel, Enum<?>[] keys, Label... labels)
-    {
-        Class<?> type = condition.classType();
-        if (type == null || !type.isEnum()) {
-            throw new IllegalStateException("Not switching on an Enum type");
-        }
-
-        checkArgs(keys, labels);
-
-        if (keys.length == 0) {
-            mm.var(Objects.class).invoke("requireNonNull", condition);
-            defaultLabel.goto_();
-            return;
-        }
-
-        for (Enum<?> key : keys) {
-            if (key.getClass() != type) {
-                throw new IllegalArgumentException("Enum case doesn't match the condition type");
-            }
-        }
-
-        if (NO_SWITCH_BOOTSTRAPS || Runtime.version().feature() < 21) {
-            if (!external) {
-                doSwitchObject(true, false, mm, condition, defaultLabel, keys, labels);
-                return;
-            }
-
-            Class<?> mapperClass = ordinalMapper(mm, type);
-
-            var ordinalCases = new int[keys.length];
-            for (int i=0; i<ordinalCases.length; i++) {
-                ordinalCases[i] = keys[i].ordinal() + 1;
-            }
-
-            mm.var(mapperClass).field("_").aget(condition.invoke("ordinal"))
-                .switch_(defaultLabel, ordinalCases, labels);
-
-            return;
-        }
-
-        Variable bootstraps;
-        try {
-            bootstraps = mm.var(Class.forName("java.lang.runtime.SwitchBootstraps"));
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException(e);
-        }
-
-        var keyNames = new String[keys.length];
-        for (int i=0; i<keys.length; i++) {
-            keyNames[i] = keys[i].name();
-        }
-
-        var cases = new int[1 + labels.length];
-        for (int i=0; i<cases.length; i++) {
-            cases[i] = i - 1;
-        }
-
-        var newLabels = new Label[1 + labels.length];
-        newLabels[0] = mm.label(); // null case
-        System.arraycopy(labels, 0, newLabels, 1, labels.length);
-        labels = newLabels;
-
-        var indexVar = bootstraps.indy
-            ("enumSwitch", (Object[]) keyNames).invoke(int.class, "_", null, condition, 0);
-
-        indexVar.switch_(defaultLabel, cases, labels);
-
-        // Implement the null case.
-        labels[0].here();
-        mm.new_(NullPointerException.class).throw_();
+    static void switchEnum(boolean external, MethodMaker mm, Variable condition, Label defaultLabel, Enum<?>[] keys, Label... labels) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
-    static void switchObject(MethodMaker mm, Variable condition,
-                             Label defaultLabel, Object[] keys, Label... labels)
-    {
-        Class<?> type = condition.classType();
-        if (type != null && type.isPrimitive()) {
-            condition = condition.box();
-        }
-
-        boolean hasConstantVars = checkArgs(keys, labels);
-
-        doSwitchObject(true, hasConstantVars, mm, condition, defaultLabel, keys, labels);
+    static void switchObject(MethodMaker mm, Variable condition, Label defaultLabel, Object[] keys, Label... labels) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -152,25 +64,21 @@ public final class Switcher {
     }
 
     @SuppressWarnings("unchecked")
-    private static void doSwitchObject(boolean exact, boolean hasConstantVars,
-                                       MethodMaker mm, Variable condition,
-                                       Label defaultLabel, Object[] keys, Label... labels)
-    {
+    private static void doSwitchObject(boolean exact, boolean hasConstantVars, MethodMaker mm, Variable condition, Label defaultLabel, Object[] keys, Label... labels) {
         if (keys.length <= 2) {
             mm.var(Objects.class).invoke("requireNonNull", condition);
-            for (int i=0; i<keys.length; i++) {
+            for (int i = 0; i < keys.length; i++) {
                 check(exact, condition, keys[i], labels[i]);
             }
             defaultLabel.goto_();
             return;
         }
-
         if (hasConstantVars) {
             // Cannot immediately calculate the hash codes of the constants if they're
             // dynamically generated. For this reason, dynamically generate another switch
             // statement which maps to an ordinal value, and switch on that.
             var cases = new int[labels.length];
-            for (int i=0; i<cases.length; i++) {
+            for (int i = 0; i < cases.length; i++) {
                 cases[i] = i;
             }
             var indy = mm.var(Switcher.class).indy("ordinals", (Object[]) keys);
@@ -178,15 +86,12 @@ public final class Switcher {
             ordinalVar.switch_(defaultLabel, cases, labels);
             return;
         }
-
         var hashMatches = new HashMap<Integer, Object>();
-
-        for (int i=0; i<keys.length; i++) {
+        for (int i = 0; i < keys.length; i++) {
             Object key = keys[i];
             var match = new Match(key, labels[i]);
             Integer hash = key.hashCode();
             Object matches = hashMatches.get(hash);
-
             if (matches == null) {
                 hashMatches.put(hash, match);
             } else {
@@ -201,22 +106,17 @@ public final class Switcher {
                 list.add(match);
             }
         }
-
         var hashCases = new int[hashMatches.size()];
         var hashLabels = new Label[hashCases.length];
-
         int i = 0;
         for (Integer hash : hashMatches.keySet()) {
             hashCases[i] = hash;
             hashLabels[i++] = mm.label();
         }
-
         condition.invoke("hashCode").switch_(defaultLabel, hashCases, hashLabels);
-
         i = 0;
         for (Object matches : hashMatches.values()) {
             hashLabels[i++].here();
-
             if (matches instanceof ArrayList list) {
                 for (var match : list) {
                     ((Match) match).addCheck(exact, condition);
@@ -224,22 +124,20 @@ public final class Switcher {
             } else {
                 ((Match) matches).addCheck(exact, condition);
             }
-
             mm.goto_(defaultLabel);
         }
     }
 
     private record Match(Object key, Label label) {
+
         void addCheck(boolean exact, Variable condition) {
-            check(exact, condition, key, label);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
     private static void check(boolean exact, Variable condition, Object key, Label label) {
         MethodMaker mm = condition.methodMaker();
-
         Variable keyVar;
-
         if (!exact) {
             keyVar = mm.var(key.getClass()).set(key);
         } else if (key instanceof Variable) {
@@ -250,7 +148,6 @@ public final class Switcher {
         } else {
             keyVar = mm.var(Object.class).setExact(key);
         }
-
         keyVar.invoke("equals", condition).ifTrue(label);
     }
 
@@ -259,32 +156,8 @@ public final class Switcher {
      * zero-based ordinal value corresponding to one of the case keys. If none match, -1 is
      * returned.
      */
-    public static CallSite ordinals(MethodHandles.Lookup lookup, String name, MethodType type,
-                                    Object... keys)
-    {
-        if (type.returnType() != int.class || type.parameterCount() != 1) {
-            throw new IllegalArgumentException();
-        }
-
-        MethodMaker mm = MethodMaker.begin(lookup, name, type);
-
-        var labels = new Label[keys.length];
-        for (int i=0; i<labels.length; i++) {
-            labels[i] = mm.label();
-        }
-
-        Label defaultLabel = mm.label();
-
-        switchObject(mm, mm.param(0), defaultLabel, keys, labels);
-
-        for (int i=0; i<labels.length; i++) {
-            labels[i].here();
-            mm.return_(i);
-        }
-        defaultLabel.here();
-        mm.return_(-1);
-
-        return new ConstantCallSite(mm.finish());
+    public static CallSite ordinals(MethodHandles.Lookup lookup, String name, MethodType type, Object... keys) {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -293,7 +166,6 @@ public final class Switcher {
      */
     private static Class<?> ordinalMapper(MethodMaker mm, Class<?> enumType) {
         var enclosing = (TheClassMaker) mm.classMaker();
-
         Map<Class<?>, Class<?>> mappers = enclosing.mEnumMappers;
         if (mappers == null) {
             enclosing.mEnumMappers = mappers = new HashMap<>();
@@ -303,7 +175,6 @@ public final class Switcher {
                 return mapper;
             }
         }
-
         Enum[] enumValues;
         try {
             enumValues = (Enum[]) enumType.getMethod("values").invoke(null);
@@ -312,30 +183,23 @@ public final class Switcher {
         } catch (IllegalAccessException | NoSuchMethodException | ClassCastException e) {
             throw new IllegalStateException(e);
         }
-
         ClassMaker cm = mm.addInnerClass(null).private_().static_();
         cm.addField(int[].class, "_").private_().static_().final_();
         MethodMaker clinit = cm.addClinit();
-
         var enumVar = clinit.var(enumType);
-
         var mapperVar = clinit.new_(int[].class, enumVar.invoke("values").alength());
         clinit.field("_").set(mapperVar);
-
         var indexVar = clinit.var(int.class);
-
-        for (int i=0; i<enumValues.length; i++) {
+        for (int i = 0; i < enumValues.length; i++) {
             Enum e = enumValues[i];
             Label tryStart = clinit.label().here();
             indexVar.set(enumVar.field(e.name()).invoke("ordinal"));
             mapperVar.aset(indexVar, i + 1);
-            clinit.catch_(tryStart, NoSuchFieldError.class, exVar -> {});
+            clinit.catch_(tryStart, NoSuchFieldError.class, exVar -> {
+            });
         }
-
         Class<?> mapper = cm.finish();
-
         mappers.put(enumType, mapper);
-
         return mapper;
     }
 }

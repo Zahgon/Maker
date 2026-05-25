@@ -13,29 +13,25 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-
 import java.lang.ref.WeakReference;
-
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
-
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 
- *
  * @author Brian S O'Neill
  */
 class ClassInjector extends ClassLoader {
+
     private static final WeakCache<Object, ClassInjector> cInjectors = new WeakCache<>();
 
     private final Map<String, Boolean> mReservedNames;
+
     private final WeakCache<String, Group> mPackageGroups;
 
     private ClassInjector(boolean explicit, ClassLoader parent) {
@@ -45,63 +41,20 @@ class ClassInjector extends ClassLoader {
     }
 
     static ClassInjector find(boolean explicit, ClassLoader parentLoader, Object key) {
-        Objects.requireNonNull(parentLoader);
-
-        final Object injectorKey = new Key(explicit, parentLoader, key);
-
-        ClassInjector injector = cInjectors.get(injectorKey);
-
-        if (injector == null) {
-            synchronized (cInjectors) {
-                injector = cInjectors.get(injectorKey);
-                if (injector == null) {
-                    injector = new ClassInjector(explicit, parentLoader);
-                    cInjectors.put(injectorKey, injector);
-                }
-            }
-        }
-
-        return injector;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public Class<?> loadClass(String name) throws ClassNotFoundException {
-        Group group = findPackageGroup(name, false);
-
-        if (group != null) {
-            Class<?> clazz = group.tryFindClass(name);
-            if (clazz != null) {
-                return clazz;
-            }
-        }
-
-        // Classes aren't defined directly in the ClassInjector itself, so go straight to the
-        // parent. Calling super.loadClass causes deadlocks.
-        return getParent().loadClass(name);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     Class<?> define(Group group, String name, byte[] b) {
-        try {
-            return group.define(name, b);
-        } catch (LinkageError e) {
-            // Replace duplicate name definition with a better exception.
-            try {
-                loadClass(name);
-                throw new IllegalStateException("Class is already defined: " + name);
-            } catch (ClassNotFoundException e2) {
-            }
-            throw e;
-        } finally {
-            unreserve(name);
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     void unreserve(String name) {
-        if (mReservedNames != null) {
-            synchronized (mReservedNames) {
-                mReservedNames.remove(name);
-            }
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -110,37 +63,7 @@ class ClassInjector extends ClassLoader {
      * @return actual class name
      */
     String reserve(TheClassMaker maker, String className, boolean willUse) {
-        if (mReservedNames == null) {
-            Objects.requireNonNull(className);
-            if (willUse && maker.mInjectorGroup == null) {
-                // Maintain a strong reference to the group.
-                maker.mInjectorGroup = findPackageGroup(className, true);
-            }
-            return className;
-        }
-
-        if (className == null) {
-            className = ClassMaker.class.getName();
-        }
-
-        var rnd = ThreadLocalRandom.current();
-
-        // Use a small identifier if possible, making it easier to read stack traces and
-        // decompiled classes.
-        int range = 10;
-
-        while (true) {
-            // Use '-' instead of '$' to prevent conflicts with inner class names.
-            String mangled = className + '-' + rnd.nextInt(range);
-
-            if (tryReserve(maker, mangled, willUse)) {
-                return mangled;
-            }
-
-            if (range < 1_000_000_000) {
-                range *= 10;
-            }
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -152,15 +75,12 @@ class ClassInjector extends ClassLoader {
                 return false;
             }
         }
-
         Group group = maker.mInjectorGroup;
-
         if (group == null) {
             group = findPackageGroup(name, true);
             // Maintain a strong reference to the group.
             maker.mInjectorGroup = group;
         }
-
         if (!group.isLoaded(name)) {
             // Only check the parent loader when it will be used directly. This avoids
             // creating useless class loading lock objects that never get cleaned up.
@@ -174,12 +94,13 @@ class ClassInjector extends ClassLoader {
                 return true;
             }
         }
-
         return false;
     }
 
     private static class Key extends WeakReference<ClassLoader> {
+
         private final Object mRest;
+
         private final int mHash;
 
         Key(boolean explicit, ClassLoader loader, Object rest) {
@@ -198,14 +119,12 @@ class ClassInjector extends ClassLoader {
 
         @Override
         public int hashCode() {
-            return mHash;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         public boolean equals(Object obj) {
-            return obj == this || obj instanceof Key other
-                && mHash == other.mHash
-                && Objects.equals(get(), other.get()) && Objects.equals(mRest, other.mRest);
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
     }
 
@@ -215,7 +134,6 @@ class ClassInjector extends ClassLoader {
             int ix = className.lastIndexOf('.');
             packageName = ix <= 0 ? "" : className.substring(0, ix);
         }
-
         Group group = mPackageGroups.get(packageName);
         if (group == null) {
             synchronized (mPackageGroups) {
@@ -226,7 +144,6 @@ class ClassInjector extends ClassLoader {
                 }
             }
         }
-
         return group;
     }
 
@@ -234,6 +151,7 @@ class ClassInjector extends ClassLoader {
      * A group is a loader for one package.
      */
     class Group extends ClassLoader {
+
         private volatile MethodHandles.Lookup mLookup;
 
         private volatile WeakCache<String, Class<?>> mInstalled;
@@ -254,56 +172,16 @@ class ClassInjector extends ClassLoader {
          * @param className used to extract the package name
          */
         MethodHandles.Lookup lookup(String className) {
-            MethodHandles.Lookup lookup = mLookup;
-            if (lookup == null) {
-                lookup = makeLookup(className);
-            }
-            return lookup;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         boolean installClass(Class<?> clazz) {
-            while (true) {
-                Class<?> component = clazz.getComponentType();
-                if (component == null) {
-                    break;
-                }
-                clazz = component;
-            }
-
-            if (clazz.isPrimitive()) {
-                return false;
-            }
-
-            WeakCache<String, Class<?>> installed = mInstalled;
-
-            if (installed == null) {
-                synchronized (this) {
-                    installed = mInstalled;
-                    if (installed == null) {
-                        mInstalled = installed = new WeakCache<>();
-                    }
-                }
-            }
-
-            String name = clazz.getName();
-
-            synchronized (installed) {
-                Class<?> existing = installed.put(name, clazz);
-                if (existing == null) {
-                    return true;
-                }
-                if (existing == clazz) {
-                    return false;
-                }
-                installed.put(name, existing); // restore the original entry
-                throw new IllegalStateException();
-            }
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            Class<?> clazz = tryFindInstalled(name);
-            return clazz == null ? ClassInjector.this.loadClass(name) : clazz;
+            throw new UnsupportedOperationException("STUB: not implemented");
         }
 
         private Class<?> tryFindClass(String name) {
@@ -334,30 +212,24 @@ class ClassInjector extends ClassLoader {
             if (lookup != null) {
                 return lookup;
             }
-
             className = className.substring(0, className.lastIndexOf('.') + 1) + "lookup";
             var cm = new TheClassMaker(className, ClassInjector.this, this).public_().synthetic();
-
             var mt = MethodType.methodType(MethodHandles.Lookup.class, Object.class);
-
             MethodMaker mm = cm.addMethod("lookup", mt).public_().static_().synthetic();
             Label ok = mm.label();
             mm.var(Object.class).setExact(ClassInjector.this).ifEq(mm.param(0), ok);
             mm.new_(IllegalAccessError.class).throw_();
             ok.here();
             mm.return_(mm.var(MethodHandles.class).invoke("lookup"));
-
             // Ideally, this should be a hidden class which can eventually be GC'd.
             // Unfortunately, this requires that a package-level lookup already exists.
             var clazz = cm.finish();
-
             try {
                 var mh = MethodHandles.publicLookup().findStatic(clazz, "lookup", mt);
                 lookup = (MethodHandles.Lookup) mh.invoke(ClassInjector.this);
             } catch (Throwable e) {
                 throw TheClassMaker.toUnchecked(e);
             }
-
             mLookup = lookup;
             return lookup;
         }

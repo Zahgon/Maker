@@ -13,17 +13,15 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.reflect.Modifier;
 
 /**
- * 
- *
  * @author Brian S O'Neill
  */
 final class TheFieldMaker extends ClassMember implements FieldMaker, Typed {
+
     private final BaseType.Field mField;
 
     TheFieldMaker(TheClassMaker classMaker, BaseType.Field field) {
@@ -33,172 +31,66 @@ final class TheFieldMaker extends ClassMember implements FieldMaker, Typed {
 
     @Override
     public BaseType type() {
-        return mField.type();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker public_() {
-        mModifiers = Modifiers.toPublic(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker private_() {
-        mModifiers = Modifiers.toPrivate(mModifiers);
-        mField.toPrivate();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker protected_() {
-        mModifiers = Modifiers.toProtected(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker static_() {
-        mModifiers = Modifiers.toStatic(mModifiers);
-        mField.toStatic();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker final_() {
-        mModifiers = Modifiers.toFinal(mModifiers);
-        mField.toFinal();
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker volatile_() {
-        mModifiers = Modifiers.toVolatile(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker transient_() {
-        mModifiers = Modifiers.toTransient(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker synthetic() {
-        mModifiers = Modifiers.toSynthetic(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker enum_() {
-        mModifiers = Modifiers.toEnum(mModifiers);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker signature(Object... components) {
-        addSignature(components);
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker init(Object value) {
-        if (!Modifier.isStatic(mModifiers)) {
-            throw new IllegalStateException("Not static");
-        }
-
-        ConstantPool.Constant constant;
-
-        addConstant: {
-            int ivalue;
-
-            nonInt: {
-                switch (mField.type().typeCode()) {
-                case BaseType.T_BOOLEAN:
-                    if (value instanceof Boolean b) {
-                        ivalue = b ? 1 : 0;
-                        break nonInt;
-                    }
-                    break;
-                case BaseType.T_BYTE:
-                    if (value instanceof Byte) {
-                        ivalue = (byte) value;
-                        break nonInt;
-                    }
-                    break;
-                case BaseType.T_CHAR:
-                    if (value instanceof Character) {
-                        ivalue = (char) value;
-                        break nonInt;
-                    }
-                    break;
-                case BaseType.T_SHORT:
-                    if (value instanceof Short) {
-                        ivalue = (short) value;
-                        break nonInt;
-                    }
-                    break;
-                case BaseType.T_INT:
-                    if (value instanceof Integer) {
-                        ivalue = (int) value;
-                        break nonInt;
-                    }
-                    break;
-                case BaseType.T_FLOAT:
-                    if (value instanceof Float) {
-                        constant = mConstants.addFloat((float) value);
-                        break addConstant;
-                    }
-                    break;
-                case BaseType.T_LONG:
-                    if (value instanceof Long || value instanceof Integer) {
-                        constant = mConstants.addLong(((Number) value).longValue());
-                        break addConstant;
-                    }
-                    break;
-                case BaseType.T_DOUBLE:
-                    if (value instanceof Double || value instanceof Integer) {
-                        constant = mConstants.addDouble(((Number) value).doubleValue());
-                        break addConstant;
-                    }
-                    break;
-                default:
-                    if (value == null) {
-                        // Fields are null by default.
-                        return this;
-                    }
-                    if (value instanceof String str &&
-                        mField.type() == BaseType.from(String.class))
-                    {
-                        constant = mConstants.addString(str);
-                        break addConstant;
-                    }
-                    break;
-                }
-
-                // Define a static initializer and perform a conversion.
-                mClassMaker.addClinit().field(mField.name()).set(value);
-                return this;
-            }
-
-            if (ivalue == 0) {
-                // Fields are zero by default.
-                return this;
-            }
-
-            constant = mConstants.addInteger(ivalue);
-        }
-
-        addAttribute(new Attribute.Constant(mConstants, "ConstantValue", constant));
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     public FieldMaker initExact(Object value) {
-        if (!Modifier.isStatic(mModifiers)) {
-            throw new IllegalStateException("Not static");
-        }
-
-        classMaker().addClinit().field(mField.name()).setExact(value);
-
-        return this;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 }

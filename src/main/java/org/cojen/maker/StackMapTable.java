@@ -13,11 +13,9 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.io.IOException;
-
 import java.util.Arrays;
 
 /**
@@ -26,15 +24,19 @@ import java.util.Arrays;
  * @author Brian S O'Neill
  */
 class StackMapTable extends Attribute {
+
     private Frame mFirstFrame, mLastFrame;
+
     private int mNumFrames;
+
     private BytesOut mFinished;
 
     /**
      * @param initCodes can be null
      */
     StackMapTable(ConstantPool cp) {
-        super(cp); // set the name later; see finish()
+        // set the name later; see finish()
+        super(cp);
     }
 
     /**
@@ -45,96 +47,38 @@ class StackMapTable extends Attribute {
      * @param stackCodes can be null
      */
     void add(int address, int[] localCodes, int[] stackCodes) {
-        Frame frame = new Frame(address, localCodes, stackCodes);
-        Frame last = mLastFrame;
-        if (last == null) {
-            mFirstFrame = frame;
-        } else {
-            if (address <= last.mAddress) {
-                if (address < last.mAddress) {
-                    throw new IllegalStateException("Reverse address ordering");
-                } else if (Frame.diff(last.mStackCodes, stackCodes) != 0) {
-                    throw new IllegalStateException("Mismatched stack at branch target");
-                } else {
-                    // There's no way to encode two frames at the same address, so assume that
-                    // the new frame supersedes the existing one.
-                    last.mLocalCodes = localCodes;
-                    return;
-                }
-            }
-            last.mNext = frame;
-        }
-        mLastFrame = frame;
-        mNumFrames++;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     void reset() {
-        mFirstFrame = null;
-        mLastFrame = null;
-        mNumFrames = 0;
-        mFinished = null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @return false if table is empty and should not be written
      */
     boolean finish(TheMethodMaker.ParamVar[] params) {
-        if (mFirstFrame == null) {
-            return false;
-        }
-
-        // Lazily set the name such that it's added to the ConstantPool only when needed.
-        name("StackMapTable");
-
-        // Make the initial frame to represent the method parameters.
-        Frame prev;
-        {
-            int[] initCodes;
-            if (params.length == 0) {
-                initCodes = null;
-            } else {
-                initCodes = new int[params.length];
-                for (int i=0; i<initCodes.length; i++) {
-                    initCodes[i] = params[i].smCodeInit();
-                }
-            }
-
-            prev = new Frame(Integer.MIN_VALUE, initCodes, null);
-        }
-
-        var out = new BytesOut(null, mNumFrames * 4);
-
-        try {
-            out.writeShort(mNumFrames);
-            Frame frame = mFirstFrame;
-            do {
-                frame.writeTo(prev, out);
-                prev = frame;
-                frame = frame.mNext;
-            } while (frame != null);
-            mFinished = out;
-        } catch (IOException e) {
-            // Not expected.
-            throw new IllegalStateException(e);
-        }
-
-        return true;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     int length() {
-        return mFinished.size();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     @Override
     void writeDataTo(BytesOut out) throws IOException {
-        out.write(mFinished);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static class Frame {
+
         final int mAddress;
+
         int[] mLocalCodes;
+
         final int[] mStackCodes;
+
         Frame mNext;
 
         Frame(int address, int[] localCodes, int[] stackCodes) {
@@ -155,7 +99,6 @@ class StackMapTable extends Attribute {
             } else {
                 offsetDelta = mAddress - prev.mAddress - 1;
             }
-
             if (mStackCodes == null || mStackCodes.length <= 1) {
                 int localsDiff = diff(prev.mLocalCodes, mLocalCodes);
                 if (localsDiff == 0) {
@@ -196,7 +139,6 @@ class StackMapTable extends Attribute {
                     }
                 }
             }
-
             // full_frame
             out.writeByte(255);
             out.writeShort(offsetDelta);

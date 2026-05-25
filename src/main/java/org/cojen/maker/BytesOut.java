@@ -13,17 +13,13 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-
 import java.nio.ByteOrder;
-
 import java.io.IOException;
 import java.io.OutputStream;
-
 import java.util.Arrays;
 
 /**
@@ -32,25 +28,27 @@ import java.util.Arrays;
  * @author Brian S O'Neill
  */
 final class BytesOut {
+
     static final VarHandle cShortArrayHandle;
+
     static final VarHandle cIntArrayHandle;
+
     static final VarHandle cLongArrayHandle;
 
     static {
         try {
-            cShortArrayHandle = MethodHandles.byteArrayViewVarHandle
-                (short[].class, ByteOrder.BIG_ENDIAN);
-            cIntArrayHandle = MethodHandles.byteArrayViewVarHandle
-                (int[].class, ByteOrder.BIG_ENDIAN);
-            cLongArrayHandle = MethodHandles.byteArrayViewVarHandle
-                (long[].class, ByteOrder.BIG_ENDIAN);
+            cShortArrayHandle = MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.BIG_ENDIAN);
+            cIntArrayHandle = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.BIG_ENDIAN);
+            cLongArrayHandle = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
         } catch (Throwable e) {
             throw new ExceptionInInitializerError();
         }
     }
 
     private final OutputStream mOut;
+
     private byte[] mBuffer;
+
     private int mSize;
 
     /**
@@ -65,110 +63,52 @@ final class BytesOut {
     }
 
     public int size() {
-        return mSize;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void writeByte(int v) throws IOException {
-        ensureCapacity(1);
-        mBuffer[mSize++] = (byte) v;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void writeShort(int v) throws IOException {
-        ensureCapacity(2);
-        cShortArrayHandle.set(mBuffer, mSize, (short) v);
-        mSize += 2;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void writeInt(int v) throws IOException {
-        ensureCapacity(4);
-        cIntArrayHandle.set(mBuffer, mSize, v);
-        mSize += 4;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void writeLong(long v) throws IOException {
-        ensureCapacity(8);
-        cLongArrayHandle.set(mBuffer, mSize, v);
-        mSize += 8;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void writeFloat(float v) throws IOException {
-        writeInt(Float.floatToRawIntBits(v));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void writeDouble(double v) throws IOException {
-        writeLong(Double.doubleToRawLongBits(v));
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void write(byte[] b, int off, int len) throws IOException {
-        int avail = mBuffer.length - mSize;
-
-        if (len > avail) {
-            if (mOut == null) {
-                flushOrExpand(len);
-            } else {
-                System.arraycopy(b, off, mBuffer, mSize, avail);
-                off += avail;
-                len -= avail;
-                mOut.write(mBuffer);
-                mSize = 0;
-                if (len >= mBuffer.length) {
-                    mOut.write(b, off, len);
-                    return;
-                }
-            }
-        }
-
-        System.arraycopy(b, off, mBuffer, mSize, len);
-        mSize += len;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void writeUTF(String str) throws IOException {
-        final int length = str.length();
-
-        // Assume ASCII string for now.
-        strictEnsureCapacity(2 + length);
-
-        final int start = mSize;
-        mSize += 2; // reserve slot for byte length field
-
-        for (int i=0; i<length; i++) {
-            int c = str.charAt(i);
-            if (c < 0x80 && c != 0) {
-                mBuffer[mSize++] = (byte) c;
-            } else if (c < 0x800) {
-                ensureCapacityNoFlush(2);
-                mBuffer[mSize++] = (byte) (0xc0 | (c >> 6));
-                mBuffer[mSize++] = (byte) (0x80 | (c & 0x3f));
-            } else {
-                ensureCapacityNoFlush(3);
-                mBuffer[mSize++] = (byte) (0xe0 | (c >> 12));
-                mBuffer[mSize++] = (byte) (0x80 | ((c >> 6) & 0x3f));
-                mBuffer[mSize++] = (byte) (0x80 | (c & 0x3f));
-            }
-        }
-
-        int utflen = mSize - start - 2;
-
-        if (utflen > 65535) {
-            throw new IllegalStateException("String constant is too large: " + utflen + " bytes");
-        }
-
-        cShortArrayHandle.set(mBuffer, start, (short) utflen);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
      * @return 0 if not too large, or else the number of bytes required
      */
     public static int checkUTF(String str) {
-        return str.length() <= (65535 / 3) ? 0 : fullCheckUTF(str);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static int fullCheckUTF(String str) {
         final int length = str.length();
-
         int utflen = 0;
-
-        for (int i=0; i<length; i++) {
+        for (int i = 0; i < length; i++) {
             int c = str.charAt(i);
             if (c < 0x80 && c != 0) {
                 utflen++;
@@ -178,23 +118,19 @@ final class BytesOut {
                 utflen += 3;
             }
         }
-
         return utflen <= 65535 ? 0 : utflen;
     }
 
     public void write(BytesOut out) throws IOException {
-        write(out.mBuffer, 0, out.mSize);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public void flush() throws IOException {
-        if (mOut != null && mSize > 0) {
-            mOut.write(mBuffer, 0, mSize);
-            mSize = 0;
-        }
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     public byte[] toByteArray() {
-        return Arrays.copyOf(mBuffer, mSize);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**

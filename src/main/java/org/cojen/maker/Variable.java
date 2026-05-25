@@ -13,12 +13,10 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.constant.Constable;
 import java.lang.constant.ConstantDesc;
-
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleInfo;
 import java.lang.invoke.MethodType;
@@ -30,6 +28,7 @@ import java.lang.invoke.MethodType;
  * @see MethodMaker#var
  */
 public interface Variable {
+
     /**
      * Returns the type of this variable.
      */
@@ -40,7 +39,7 @@ public interface Variable {
      * bound to a class which is being made.
      */
     default Class<?> classType() {
-        return type().classType();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -85,7 +84,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default AnnotationMaker addAnnotation(Object annotationType, boolean visible) {
-        throw new IllegalStateException("Cannot add an annotation");
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -148,10 +147,7 @@ public interface Variable {
      * @param then called to generate the body of the "then" case
      */
     default void ifTrue(Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifFalse(endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -161,14 +157,7 @@ public interface Variable {
      * @param else_ called to generate the body of the "else" case
      */
     default void ifTrue(Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifFalse(elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -182,10 +171,7 @@ public interface Variable {
      * @param then called to generate the body of the "then" case
      */
     default void ifFalse(Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifTrue(endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -195,14 +181,7 @@ public interface Variable {
      * @param else_ called to generate the body of the "else" case
      */
     default void ifFalse(Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifTrue(elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -225,10 +204,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifEq(Object value, Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifNe(value, endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -242,14 +218,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifEq(Object value, Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifNe(value, elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -272,10 +241,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifNe(Object value, Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifEq(value, endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -289,14 +255,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifNe(Object value, Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifEq(value, elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -319,10 +278,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifLt(Object value, Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifGe(value, endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -336,14 +292,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifLt(Object value, Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifGe(value, elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -366,10 +315,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifGe(Object value, Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifLt(value, endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -383,14 +329,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifGe(Object value, Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifLt(value, elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -413,10 +352,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifGt(Object value, Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifLe(value, endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -430,14 +366,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifGt(Object value, Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifLe(value, elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -460,10 +389,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifLe(Object value, Runnable then) {
-        Label endLabel = methodMaker().label();
-        ifGt(value, endLabel);
-        then.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -477,14 +403,7 @@ public interface Variable {
      * @see <a href="package-summary.html#types-and-values-heading">Types and Values</a>
      */
     default void ifLe(Object value, Runnable then, Runnable else_) {
-        MethodMaker mm = methodMaker();
-        Label elseLabel = mm.label();
-        ifGt(value, elseLabel);
-        then.run();
-        Label endLabel = mm.label().goto_();
-        elseLabel.here();
-        else_.run();
-        endLabel.here();
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -889,8 +808,7 @@ public interface Variable {
      * primitive type, it's simply returned as is. Null is returned in all other cases.
      */
     static Class<?> boxedType(Class<?> clazz) {
-        BaseType boxed = BaseType.from(clazz).box();
-        return boxed.unbox() != null ? boxed.classType() : null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -906,8 +824,7 @@ public interface Variable {
      * it's simply returned as is. Null is returned in all other cases.
      */
     static Class<?> unboxedType(Class<?> clazz) {
-        BaseType unboxed = BaseType.from(clazz).unbox();
-        return unboxed != null ? unboxed.classType() : null;
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -966,7 +883,7 @@ public interface Variable {
      * @hidden
      */
     default Variable invoke(String name) {
-        return invoke(name, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -990,7 +907,7 @@ public interface Variable {
      * @hidden
      */
     default Variable invoke(Object returnType, String name, Object[] types) {
-        return invoke(returnType, name, types, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -1013,7 +930,7 @@ public interface Variable {
      * @hidden
      */
     default Variable methodHandle(Object returnType, String name) {
-        return methodHandle(returnType, name, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -1033,7 +950,7 @@ public interface Variable {
      * @hidden
      */
     default Bootstrap indy(String name) {
-        return indy(name, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**
@@ -1055,7 +972,7 @@ public interface Variable {
      * @hidden
      */
     default Bootstrap condy(String name) {
-        return condy(name, BaseType.NO_ARGS);
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     /**

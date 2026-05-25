@@ -13,13 +13,11 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package org.cojen.maker;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-
 import static java.lang.invoke.MethodHandleInfo.*;
 
 /**
@@ -31,6 +29,7 @@ import static java.lang.invoke.MethodHandleInfo.*;
  * @hidden
  */
 public final class MethodHandleBootstraps {
+
     private MethodHandleBootstraps() {
     }
 
@@ -44,44 +43,8 @@ public final class MethodHandleBootstraps {
      * @param returnType return type of the method to find
      * @param paramTypes parameter types of the method to find
      */
-    public static MethodHandle methodHandle(MethodHandles.Lookup lookup,
-                                            String name, Class<MethodHandle> type,
-                                            int kind, Class<?> declaringClass,
-                                            Class<?> returnType, Class<?>... paramTypes)
-        throws IllegalAccessException, NoSuchFieldException, NoSuchMethodException
-    {
-        switch (kind) {
-            /* Unused
-        case REF_getField:
-            return lookup.findGetter(declaringClass, name, returnType);
-
-        case REF_getStatic:
-            return lookup.findStaticGetter(declaringClass, name, returnType);
-
-        case REF_putField:
-            return lookup.findSetter(declaringClass, name, returnType);
-
-        case REF_putStatic:
-            return lookup.findStaticSetter(declaringClass, name, returnType);
-            */
-
-        case REF_invokeVirtual: case REF_invokeInterface:
-            return lookup.findVirtual(declaringClass, name, mt(returnType, paramTypes));
-
-        case REF_invokeStatic:
-            return lookup.findStatic(declaringClass, name, mt(returnType, paramTypes));
-
-            /* Unused
-        case REF_invokeSpecial:
-            return lookup.findSpecial
-                (declaringClass, name, mt(returnType, paramTypes), declaringClass);
-            */
-
-        case REF_newInvokeSpecial:
-            return lookup.findConstructor(declaringClass, mt(returnType, paramTypes));
-        }
-
-        throw new IllegalArgumentException("" + kind);
+    public static MethodHandle methodHandle(MethodHandles.Lookup lookup, String name, Class<MethodHandle> type, int kind, Class<?> declaringClass, Class<?> returnType, Class<?>... paramTypes) throws IllegalAccessException, NoSuchFieldException, NoSuchMethodException {
+        throw new UnsupportedOperationException("STUB: not implemented");
     }
 
     private static MethodType mt(Class<?> returnType, Class<?>[] paramTypes) {
